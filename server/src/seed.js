@@ -1,7 +1,9 @@
-/* CLI：重置本地数据库为初始演示数据。用法：npm -w server run seed */
-import { reseed, dbPath } from "./db.js";
+/* CLI：将演示账户(demo@test.com)的数据重置为初始演示数据。 */
+import { ensureSeeded, seedUser, getUserByEmail, DEMO_EMAIL, dbPath } from "./db.js";
 
-reseed();
-console.log(`✓ LocalTrack 数据库已重置为初始演示数据`);
+ensureSeeded();
+const demo = getUserByEmail(DEMO_EMAIL);
+seedUser(demo.id);
+console.log(`✓ 演示账户 ${DEMO_EMAIL} 的数据已重置为初始演示数据`);
 console.log(`  ${dbPath}`);
 process.exit(0);

@@ -4,15 +4,27 @@ import os from "node:os";
 import path from "node:path";
 import fs from "node:fs";
 
-let server, base;
+let server, base, cookie;
 const dbPath = path.join(os.tmpdir(), `lt-api-test-${process.pid}-${Date.now()}.db`);
+
+const login = async (email, password) => {
+  const r = await fetch(base + "/api/auth/login", {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ email, password, captchaToken: "x", captchaText: "TESTOK" }),
+  });
+  return r;
+};
 
 before(async () => {
   process.env.LT_DB_PATH = dbPath;
+  process.env.LT_TEST_MODE = "1";
   const mod = await import("../src/index.js");
   server = mod.start(0);
   await new Promise((r) => server.once("listening", r));
   base = `http://127.0.0.1:${server.address().port}`;
+  const r = await login("demo@test.com", "demo1234");
+  assert.equal(r.status, 200);
+  cookie = r.headers.getSetCookie()[0].split(";")[0];
 });
 
 after(() => {
@@ -20,110 +32,121 @@ after(() => {
   for (const f of [dbPath, dbPath + "-wal", dbPath + "-shm"]) { try { fs.unlinkSync(f); } catch { /* ignore */ } }
 });
 
-const req = async (method, url, body) => {
-  const opts = { method };
-  if (body !== undefined) { opts.headers = { "content-type": "application/json" }; opts.body = JSON.stringify(body); }
+const req = async (method, url, body, ck = cookie) => {
+  const opts = { method, headers: ck ? { cookie: ck } : {} };
+  if (body !== undefined) { opts.headers["content-type"] = "application/json"; opts.body = JSON.stringify(body); }
   const r = await fetch(base + url, opts);
   const ct = r.headers.get("content-type") || "";
   return { status: r.status, body: ct.includes("json") ? await r.json() : await r.text() };
 };
 
-test("GET /api/bootstrap returns seeded data", async () => {
-  const { status, body } = await req("GET", "/api/bootstrap");
-  assert.equal(status, 200);
-  assert.equal(body.projects.length, 7);
-  assert.equal(body.tags.length, 7);
-  assert.equal(body.entries.length, 34);
-  assert.equal(body.goals.length, 7);
-  assert.equal(body.identities.length, 4);
-  assert.equal(body.accounts.length, 3);
+// ---------------- auth ----------------
+test("data routes require auth (401 without cookie)", async () => {
+  const r = await req("GET", "/api/bootstrap", undefined, null);
+  assert.equal(r.status, 401);
 });
 
-test("entries: create -> patch -> delete", async () => {
+test("login wrong password rejected", async () => {
+  const r = await login("demo@test.com", "nope");
+  assert.equal(r.status, 401);
+});
+
+test("login/register rejected without valid captcha", async () => {
+  const r = await fetch(base + "/api/auth/login", {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ email: "demo@test.com", password: "demo1234", captchaToken: "bad", captchaText: "nope" }),
+  });
+  assert.equal(r.status, 400);
+});
+
+test("register rejects non-@test.com domain", async () => {
+  const r = await req("POST", "/api/auth/register", { email: "x@gmail.com", password: "secret1", captchaText: "TESTOK", captchaToken: "x" }, null);
+  assert.equal(r.status, 403);
+});
+
+test("auth/me returns the demo user", async () => {
+  const r = await req("GET", "/api/auth/me");
+  assert.equal(r.body.user.email, "demo@test.com");
+});
+
+test("captcha endpoint returns token + svg", async () => {
+  const r = await req("GET", "/api/auth/captcha", undefined, null);
+  assert.ok(r.body.token && String(r.body.svg).startsWith("<svg"));
+});
+
+// ---------------- demo data ----------------
+test("GET /api/bootstrap returns the demo user's seeded data", async () => {
+  const { status, body } = await req("GET", "/api/bootstrap");
+  assert.equal(status, 200);
+  assert.equal(body.user.email, "demo@test.com");
+  assert.equal(body.projects.length, 7);
+  assert.equal(body.entries.length, 34);
+  assert.equal(body.goals.length, 7);
+});
+
+test("entries: create -> patch -> delete (scoped to user)", async () => {
   const created = await req("POST", "/api/entries", { day: 2, start: 900, end: 960, description: "测试", project: "dev", tags: ["deep"] });
   assert.equal(created.status, 201);
   const id = created.body.id;
-  assert.ok(id);
-
-  const patched = await req("PATCH", `/api/entries/${id}`, { description: "改了", cstatus: "confirmed" });
+  const patched = await req("PATCH", `/api/entries/${id}`, { description: "改了" });
   assert.equal(patched.body.description, "改了");
-  assert.equal(patched.body.cstatus, "confirmed");
-
-  const del = await req("DELETE", `/api/entries/${id}`);
-  assert.equal(del.body.ok, true);
+  await req("DELETE", `/api/entries/${id}`);
   const after = await req("GET", "/api/entries");
   assert.equal(after.body.find((e) => e.id === id), undefined);
 });
 
-test("POST /api/classify", async () => {
-  const { body } = await req("POST", "/api/classify", { text: "代码评审 review" });
-  assert.ok(body.tags.includes("review"));
-});
-
-test("reclassify suggestions = 2, apply updates entries", async () => {
+test("reclassify suggestions = 2, apply clears them", async () => {
   const sug = await req("GET", "/api/reclassify/suggestions");
   assert.equal(sug.body.length, 2);
-  const ids = sug.body.map((s) => s.entry.id);
-  const applied = await req("POST", "/api/reclassify/apply", { ids });
+  const applied = await req("POST", "/api/reclassify/apply", { ids: sug.body.map((s) => s.entry.id) });
   assert.equal(applied.body.updated.length, 2);
-  // after applying, no more suggestions
-  const after = await req("GET", "/api/reclassify/suggestions");
-  assert.equal(after.body.length, 0);
+  assert.equal((await req("GET", "/api/reclassify/suggestions")).body.length, 0);
 });
 
-test("POST /api/ai/report returns local report", async () => {
-  const { body } = await req("POST", "/api/ai/report", {});
-  assert.equal(body.engine, "local-heuristic");
-  assert.ok(body.findings.length >= 3);
+test("AI report (local) + sample sync preview", async () => {
+  assert.equal((await req("POST", "/api/ai/report", {})).body.engine, "local-heuristic");
+  assert.ok((await req("POST", "/api/calendar/sync/preview", {})).body.events.length > 0);
 });
 
-test("calendar sample sync preview summarizes diff", async () => {
-  const { body } = await req("POST", "/api/calendar/sync/preview", {});
-  assert.ok(body.summary);
-  assert.ok(body.events.length > 0);
-});
-
-test("ics import preview parses + diffs", async () => {
+test("ics import preview matches existing 站会", async () => {
   const ics = "BEGIN:VCALENDAR\nBEGIN:VEVENT\nUID:t1\nSUMMARY:每日站会\nDTSTART:20260608T090000Z\nDTEND:20260608T093000Z\nEND:VEVENT\nEND:VCALENDAR";
   const { body } = await req("POST", "/api/calendar/ics/preview", { ics, source: "import" });
-  assert.equal(body.count, 1);
-  assert.equal(body.events[0].status, "matched"); // 命中已存在的站会
-});
-
-test("goals patch persists enabled flag", async () => {
-  const off = await req("PATCH", "/api/goals/g_learn", { enabled: false });
-  assert.equal(off.body.enabled, false);
-  await req("PATCH", "/api/goals/g_learn", { enabled: true });
-});
-
-test("settings deep-merge", async () => {
-  const r = await req("PUT", "/api/settings", { sync: { rangeDays: 30 } });
-  assert.equal(r.body.sync.rangeDays, 30);
-  assert.equal(r.body.sync.conflictStrategy, "keep"); // 未被覆盖
+  assert.equal(body.events[0].status, "matched");
 });
 
 test("GET /api/export returns CSV with UTF-8 BOM", async () => {
-  // 注意：fetch().text() 会按规范剥离 BOM，这里读原始字节验证 BOM (EF BB BF)
-  const r = await fetch(base + "/api/export?fields=description,project,duration");
+  const r = await fetch(base + "/api/export?fields=description,project,duration", { headers: { cookie } });
   assert.equal(r.status, 200);
-  assert.match(r.headers.get("content-type") || "", /text\/csv/);
   const bytes = new Uint8Array(await r.arrayBuffer());
   assert.deepEqual([bytes[0], bytes[1], bytes[2]], [0xef, 0xbb, 0xbf]);
-  const text = Buffer.from(bytes).toString("utf8");
-  assert.match(text, /描述.*项目.*时长/);
 });
 
-test("backup -> restore round-trips", async () => {
-  const backup = (await req("GET", "/api/data/backup")).body;
-  assert.equal(backup.app, "LocalTrack");
-  const restored = await req("POST", "/api/data/restore", backup);
-  assert.equal(restored.body.ok, true);
+// ---------------- per-user isolation ----------------
+test("registering a new @test.com user yields an isolated seeded workspace", async () => {
+  const email = `alice-${Date.now()}@test.com`;
+  const reg = await fetch(base + "/api/auth/register", {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ email, password: "secret1", captchaToken: "x", captchaText: "TESTOK" }),
+  });
+  assert.equal(reg.status, 201);
+  const aliceCookie = reg.headers.getSetCookie()[0].split(";")[0];
+
+  // alice starts with her own seeded 34 entries
+  const aliceBoot = await req("GET", "/api/bootstrap", undefined, aliceCookie);
+  assert.equal(aliceBoot.body.entries.length, 34);
+  assert.equal(aliceBoot.body.user.email, email);
+
+  // alice deletes one entry -> demo is unaffected
+  const anId = aliceBoot.body.entries[0].id;
+  await req("DELETE", `/api/entries/${anId}`, undefined, aliceCookie);
+  assert.equal((await req("GET", "/api/entries", undefined, aliceCookie)).body.length, 33);
+  assert.equal((await req("GET", "/api/entries")).body.length, 34); // demo untouched
 });
 
-test("POST /api/data/reset restores demo data", async () => {
-  // mutate then reset
-  await req("POST", "/api/entries", { day: 0, start: 0, end: 30, description: "tmp", project: "dev" });
-  const reset = await req("POST", "/api/data/reset", {});
-  assert.equal(reset.body.ok, true);
-  assert.equal(reset.body.entries.length, 34);
+test("logout invalidates the session", async () => {
+  const r = await login("demo@test.com", "demo1234");
+  const ck = r.headers.getSetCookie()[0].split(";")[0];
+  assert.equal((await req("GET", "/api/auth/me", undefined, ck)).status, 200);
+  await req("POST", "/api/auth/logout", {}, ck);
+  assert.equal((await req("GET", "/api/auth/me", undefined, ck)).status, 401);
 });

@@ -41,7 +41,14 @@ npm run serve
 | `npm start` | 仅启动后端（若存在 `web/dist` 则一并静态托管） |
 | `npm run seed` | 将数据库重置为初始演示数据（一周示例） |
 
-首次启动会自动在 `server/data/track.db` 建库并播种演示数据。
+首次启动会自动在 `server/data/track.db` 建库，并创建演示账户 **`demo@test.com` / `demo1234`**（含一周演示数据）。打开后用它登录，或注册任意 `@test.com` 邮箱。
+
+### 账户系统
+
+- **登录 / 注册**：邮箱 + 密码，**仅允许 `@test.com` 域名**；每个账户拥有**完全独立**的项目 / 标签 / 记录 / 目标 / 身份 / 设置（注册即播种一份演示数据）。
+- **验证码**：登录与注册均需通过验证码 —— 服务端生成失真文本 SVG，答案不出服务端，用 HMAC 签名 token 做无状态校验（无外部依赖 / 密钥）。
+- **会话**：登录后下发 httpOnly cookie 会话；密码以 scrypt 加盐哈希存储。
+- 安全说明：SVG 文本型验证码可抵御图像 OCR，但不防源码解析；生产级可替换为路径字形或第三方服务。
 
 环境变量：`PORT`（后端端口，默认 4178）、`LT_DB_PATH` / `LT_DATA_DIR`（数据库位置）、`LT_API_TARGET`（前端 dev 代理目标）。
 
@@ -95,7 +102,10 @@ local-track/
 
 | 方法 & 路径 | 说明 |
 | --- | --- |
-| `GET /api/bootstrap` | 一次性拉取全部数据 + 周元信息 |
+| `GET /api/auth/captcha` | 获取验证码（签名 token + 失真 SVG） |
+| `POST /api/auth/register` / `login` | 注册 / 登录（@test.com + 验证码，发放会话 cookie） |
+| `POST /api/auth/logout`、`GET /api/auth/me` | 退出 / 当前用户 |
+| `GET /api/bootstrap` | 一次性拉取当前用户全部数据 + 周元信息 |
 | `GET/POST/PATCH/DELETE /api/entries[/:id]` | 时间记录 CRUD |
 | `GET/POST/PATCH/DELETE /api/projects[/:id]` | 项目 CRUD |
 | `GET/POST/PATCH/DELETE /api/tags[/:id]` | 标签 CRUD |
@@ -131,13 +141,13 @@ local-track/
 ## 测试
 
 ```bash
-npm test          # 后端单元 + 接口集成测试（node --test，44 个用例）
+npm test          # 后端单元 + 接口集成测试（node --test，51 个用例）
 npm run test:e2e  # 端到端（构建前端 → 临时库起服务 → Playwright 跑全部交互）
 npm run test:all  # 两者一起跑
 ```
 
-- **后端单元/集成**（`server/test/`）：`domain`（时长/聚合/目标进度/范围匹配）、`classify`（自动分类/建议）、`aiReport`、`ics` 解析、`calendar` diff/apply，以及对真实 Express+SQLite 实例的 `api` 集成测试。
-- **端到端**（`e2e/`，Playwright 无头 Chromium，覆盖全部页面与动作 **42 项断言**）：日历周/日视图切换、拖拽新建/编辑/拖动/删除；记录搜索与筛选、智能分类预览+应用、新增/删除；目标启用停用（含刷新后持久化）；身份职责开关；统计 KPI + 后端 AI 周报 + CSV 导出下载；项目/标签改名/改色/关键词/增删；设置里账号连接断开、同步设置、AI 外部告警、示例同步预览+应用、`.ics` 导入预览+应用、重置演示数据；外观 Tweaks（强调色/侧栏/密度）；顶栏计时器起停建记录。截图输出到 `e2e/screenshots/`。
+- **后端单元/集成**（`server/test/`）：`domain`（时长/聚合/目标进度/范围匹配）、`classify`（自动分类/建议）、`aiReport`、`ics` 解析、`calendar` diff/apply、`auth`（密码哈希 / 验证码签名校验 / @test.com 允许名单），以及对真实 Express+SQLite 实例的 `api` 集成测试（含登录、鉴权 401、验证码、按用户数据隔离）。
+- **端到端**（`e2e/`，Playwright 无头 Chromium，覆盖全部页面与动作 **48 项断言**）：登录页 + 验证码、拒绝非 @test.com、demo 登录、注册新账户与数据隔离、退出登录；日历周/日视图切换、拖拽新建/编辑/拖动/删除；记录搜索与筛选、智能分类预览+应用、新增/删除；目标启用停用（含刷新后持久化）；身份职责开关；统计 KPI + 后端 AI 周报 + CSV 导出下载；项目/标签改名/改色/关键词/增删；设置里账号连接断开、同步设置、AI 外部告警、示例同步预览+应用、`.ics` 导入预览+应用、重置演示数据；外观 Tweaks（强调色/侧栏/密度）；顶栏计时器起停建记录。截图输出到 `e2e/screenshots/`。
 
 > 端到端首次运行前需安装浏览器：`npx playwright install chromium`。
 >

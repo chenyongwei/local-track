@@ -13,6 +13,8 @@ export const useData = () => useContext(Ctx);
 export function DataProvider({ children }) {
   const [ready, setReady] = useState(false);
   const [error, setError] = useState(null);
+  const [authChecked, setAuthChecked] = useState(false);
+  const [user, setUser] = useState(null);
   const [entries, setEntries] = useState([]);
   const [projects, setProjects] = useState([]);
   const [tags, setTags] = useState([]);
@@ -27,19 +29,42 @@ export function DataProvider({ children }) {
     setProjects(d.projects); setTags(d.tags); setGoals(d.goals);
     setIdentities(d.identities); setAccounts(d.accounts);
     setEntries(d.entries); setSettings(d.settings); setWeek(d.week);
+    setUser(d.user || null);
   }, []);
 
-  const load = useCallback(async () => {
+  // 启动：尝试用既有会话拉取数据；401 -> 未登录（展示登录界面）
+  const boot = useCallback(async () => {
     try {
       const d = await api.bootstrap();
       applyBootstrap(d);
       setReady(true); setError(null);
     } catch (e) {
-      setError(e.message || String(e));
+      if (e.status === 401) { setUser(null); setReady(false); }
+      else setError(e.message || String(e));
+    } finally {
+      setAuthChecked(true);
     }
   }, [applyBootstrap]);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { boot(); }, [boot]);
+
+  const login = useCallback(async (creds) => {
+    await api.login(creds);
+    applyBootstrap(await api.bootstrap());
+    setReady(true); setError(null);
+  }, [applyBootstrap]);
+
+  const register = useCallback(async (creds) => {
+    await api.register(creds);
+    applyBootstrap(await api.bootstrap());
+    setReady(true); setError(null);
+  }, [applyBootstrap]);
+
+  const logout = useCallback(async () => {
+    try { await api.logout(); } catch { /* ignore */ }
+    setUser(null); setReady(false);
+    setEntries([]); setProjects([]); setTags([]); setGoals([]); setIdentities([]); setAccounts([]); setSettings({});
+  }, []);
 
   // 保持 LT 单例与项目/标签/身份/目标同步
   useEffect(() => { setLTData({ projects }); }, [projects]);
@@ -112,10 +137,10 @@ export function DataProvider({ children }) {
     setEntries(d.entries); setAccounts(d.accounts);
   }, []);
   const reset = useCallback(async () => { const d = await api.reset(); applyBootstrap(d); }, [applyBootstrap]);
-  const reload = useCallback(async () => { await load(); }, [load]);
+  const reload = useCallback(async () => { await boot(); }, [boot]);
 
   const value = {
-    ready, error,
+    ready, error, authChecked, user, login, register, logout,
     entries, projects, tags, goals, identities, accounts, settings, week,
     createEntry, updateEntry, deleteEntry,
     createProject, updateProject, deleteProject,

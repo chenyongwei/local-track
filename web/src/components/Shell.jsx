@@ -14,7 +14,9 @@ export const NAV = [
   { id: "settings",  label: "设置",     icon: Icons.Settings },
 ];
 
-export function Sidebar({ page, setPage, light }) {
+export function Sidebar({ page, setPage, light, user, onLogout }) {
+  const u = user || {};
+  const avatar = String(u.name || u.email || "?").trim().charAt(0).toUpperCase();
   return (
     React.createElement("aside", { className: "lt-side" + (light ? " is-light" : "") },
       React.createElement("div", { className: "lt-brand" },
@@ -40,10 +42,12 @@ export function Sidebar({ page, setPage, light }) {
           React.createElement("span", { className: "lt-localpill__dot" }),
           "本地存储 · SQLite"),
         React.createElement("div", { className: "lt-user" },
-          React.createElement("div", { className: "lt-user__av" }, "陈"),
+          React.createElement("div", { className: "lt-user__av" }, avatar),
           React.createElement("div", { className: "lt-user__meta" },
-            React.createElement("div", { className: "lt-user__name" }, "陈彦舟"),
-            React.createElement("div", { className: "lt-user__role" }, "研发负责人 · 架构师")))
+            React.createElement("div", { className: "lt-user__name" }, u.name || "未登录"),
+            React.createElement("div", { className: "lt-user__role", title: u.email }, u.email || "")),
+          onLogout && React.createElement("button", { className: "lt-user__logout", onClick: onLogout, title: "退出登录", "aria-label": "退出登录" },
+            React.createElement(Icons.Logout, { width: 16, height: 16 })))
       )
     )
   );

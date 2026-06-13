@@ -17,6 +17,7 @@ if (!fs.existsSync(dist)) {
 const PORT = process.env.E2E_PORT || 4181;
 const dbPath = path.join(os.tmpdir(), `lt-e2e-${process.pid}-${Date.now()}.db`);
 process.env.LT_DB_PATH = dbPath;
+process.env.LT_TEST_MODE = "1"; // 验证码接受 TESTOK，便于自动化
 
 const { start } = await import("../server/src/index.js");
 const server = start(PORT);

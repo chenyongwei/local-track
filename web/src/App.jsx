@@ -1,6 +1,7 @@
 /* LocalTrack — 应用根组件 */
 import React, { useState, useEffect } from "react";
 import { Sidebar, Topbar } from "./components/Shell.jsx";
+import { AuthScreen } from "./components/AuthScreen.jsx";
 import { Tweaks } from "./tweaks.jsx";
 import { useData } from "./DataContext.jsx";
 import { CalendarPage } from "./pages/Calendar.jsx";
@@ -61,12 +62,15 @@ function Splash({ error, onRetry }) {
 
 export function App() {
   const data = useData();
-  const { ready, error, entries, settings, createEntry, updateEntry, deleteEntry, reset, reload } = data;
+  const { ready, error, authChecked, user, logout, entries, settings, createEntry, updateEntry, deleteEntry, reset, reload } = data;
   const [page, setPage] = useState(() => localStorage.getItem("lt_page") || "calendar");
 
   useEffect(() => { localStorage.setItem("lt_page", page); }, [page]);
 
-  if (!ready) return <Splash error={error} onRetry={reload} />;
+  if (error) return <Splash error={error} onRetry={reload} />;
+  if (!authChecked) return <Splash />;
+  if (!user) return <AuthScreen />;
+  if (!ready) return <Splash />;
 
   const appearance = { ...DEFAULT_APPEARANCE, ...(settings.appearance || {}) };
   const setTweak = (k, v) => data.saveSettings({ appearance: { ...appearance, [k]: v } });
@@ -92,7 +96,7 @@ export function App() {
 
   return (
     <div className={rootClass} style={accentVars}>
-      <Sidebar page={page} setPage={setPage} light={appearance.sidebar === "浅色"} />
+      <Sidebar page={page} setPage={setPage} light={appearance.sidebar === "浅色"} user={user} onLogout={logout} />
       <main className="lt-main">
         <Topbar title={meta.title} subtitle={meta.sub} onStop={onTimerStop} />
         <div className="lt-body">

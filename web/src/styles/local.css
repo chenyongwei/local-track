@@ -14,3 +14,44 @@
 
 /* 同步对话框宽一点 */
 .lt-syncdlg, .lt-reclass, .lt-export { max-width: 560px; }
+
+/* ---------- 登录 / 注册 ---------- */
+.lt-auth { height: 100vh; display: flex; align-items: center; justify-content: center;
+  background: radial-gradient(circle at 30% 15%, var(--plum-800), var(--plum-900)); padding: 24px; }
+.lt-auth__card { width: 100%; max-width: 400px; background: var(--surface-card);
+  border-radius: var(--radius-2xl); box-shadow: var(--shadow-xl); padding: 30px 30px 24px; }
+.lt-auth__brand { display: flex; align-items: center; gap: 12px; margin-bottom: 22px; }
+.lt-auth__mark { width: 46px; height: 46px; border-radius: var(--radius-icon); background: var(--pink-500);
+  color: var(--plum-900); display: flex; align-items: center; justify-content: center; flex: none;
+  box-shadow: 0 4px 14px rgba(229,124,216,.35); }
+.lt-auth__name { font-size: 1.3rem; font-weight: 800; letter-spacing: -.02em; }
+.lt-auth__tag { font-size: .74rem; color: var(--text-tertiary); font-weight: 500; margin-top: 2px; }
+.lt-auth__tabs { display: flex; background: var(--surface-subtle); border-radius: var(--radius-pill); padding: 3px; margin-bottom: 20px; }
+.lt-auth__tab { flex: 1; border: 0; background: none; cursor: pointer; padding: 8px; border-radius: var(--radius-pill);
+  font-weight: 700; font-size: .9rem; color: var(--text-secondary); }
+.lt-auth__tab.is-on { background: var(--surface-card); color: var(--pink-700); box-shadow: var(--shadow-xs); }
+.lt-auth__form { display: flex; flex-direction: column; gap: 13px; }
+.lt-auth__field { display: flex; flex-direction: column; gap: 6px; }
+.lt-auth__field > span { font-size: .8rem; font-weight: 700; color: var(--text-primary); }
+.lt-auth__captcha { display: flex; align-items: center; gap: 8px; }
+.lt-auth__captchaimg { flex: none; height: 42px; border-radius: var(--radius-md); overflow: hidden;
+  border: 1px solid var(--border-subtle); cursor: pointer; display: flex; }
+.lt-auth__captchaimg svg { display: block; height: 42px; width: auto; }
+.lt-auth__captcha .lt-input { flex: 1; min-width: 0; }
+.lt-auth__refresh { flex: none; }
+.lt-auth__err { display: flex; align-items: center; gap: 7px; font-size: .82rem; font-weight: 600;
+  color: var(--red-500); background: var(--red-100); padding: 9px 12px; border-radius: var(--radius-md); }
+.lt-auth__err svg { flex: none; }
+.lt-auth__submit { justify-content: center; padding: 11px; font-size: .95rem; margin-top: 4px; }
+.lt-auth__hint { margin-top: 18px; text-align: center; font-size: .76rem; color: var(--text-tertiary); line-height: 1.6; }
+.lt-auth__hint code { font-family: var(--font-mono); background: var(--surface-subtle); padding: 2px 7px; border-radius: var(--radius-sm); color: var(--text-secondary); }
+.lt-auth__hint strong { color: var(--pink-700); }
+
+/* ---------- 侧边栏用户 + 退出 ---------- */
+.lt-user__meta { flex: 1; min-width: 0; }
+.lt-user__role { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lt-user__logout { flex: none; border: 0; background: transparent; color: var(--gray-400); cursor: pointer;
+  width: 30px; height: 30px; border-radius: var(--radius-md); display: inline-flex; align-items: center; justify-content: center; }
+.lt-user__logout:hover { background: rgba(255,255,255,.08); color: #fff; }
+.lt-side.is-light .lt-user__logout { color: var(--text-tertiary); }
+.lt-side.is-light .lt-user__logout:hover { background: var(--surface-hover); color: var(--text-primary); }

@@ -13,7 +13,8 @@ const errors = [];
 page.on("console", (m) => {
   if (m.type() !== "error") return;
   const t = m.text();
-  if (/ERR_CERT|fonts\.googleapis|fonts\.gstatic|net::ERR/.test(t)) return; // 字体 CDN 在沙箱内被拦截，无关
+  // 忽略：字体 CDN 被沙箱拦截；以及认证流程中预期的状态（初始未登录探测 401、故意的错误域名 403）
+  if (/ERR_CERT|fonts\.googleapis|fonts\.gstatic|net::ERR|status of 40[13]/.test(t)) return;
   errors.push("console: " + t);
 });
 page.on("pageerror", (e) => errors.push("pageerror: " + e.message));
@@ -26,7 +27,25 @@ const nav = async (label) => { await page.getByRole("button", { name: label, exa
 const count = (sel) => page.locator(sel).count();
 
 await page.goto(BASE, { waitUntil: "networkidle" });
+
+// ============ AUTH ============
+await page.waitForSelector(".lt-auth", { timeout: 8000 });
+check("login screen renders with captcha", (await count(".lt-auth__captchaimg svg")) === 1);
+await shot("auth-login");
+// non-@test.com is rejected
+await page.locator('.lt-auth input[type="email"]').fill("foo@gmail.com");
+await page.locator('.lt-auth input[type="password"]').fill("secret1");
+await page.locator(".lt-auth__captcha input").fill("TESTOK");
+await page.locator(".lt-auth__submit").click();
+await page.waitForSelector(".lt-auth__err", { timeout: 4000 });
+check("login rejects non-@test.com", (await page.locator(".lt-auth__err").innerText()).includes("test.com"));
+// log in as the demo account
+await page.locator('.lt-auth input[type="email"]').fill("demo@test.com");
+await page.locator('.lt-auth input[type="password"]').fill("demo1234");
+await page.locator(".lt-auth__captcha input").fill("TESTOK");
+await page.locator(".lt-auth__submit").click();
 await page.waitForSelector(".lt-brand__name", { timeout: 8000 });
+check("login as demo enters the app", (await page.locator(".lt-user__role").innerText()).includes("demo@test.com"));
 
 // ============ CALENDAR ============
 await page.waitForSelector(".lt-cal");
@@ -324,6 +343,25 @@ await page.locator(".lt-timer__btn.is-stop").click();
 await page.waitForTimeout(700);
 check("timer stop creates record + navigates", page.url().includes(BASE) && (await count(".lt-row:has-text('计时器记录')")) >= 1, "on records with new entry");
 await shot("records-after-timer");
+
+// ============ LOGOUT + REGISTER (per-user isolation) ============
+await page.locator(".lt-user__logout").click();
+await page.waitForSelector(".lt-auth", { timeout: 5000 });
+check("logout returns to login screen", (await count(".lt-auth__card")) === 1);
+await shot("auth-after-logout");
+
+await page.locator(".lt-auth__tab", { hasText: "注册" }).click();
+const newEmail = `e2e-${Date.now()}@test.com`;
+await page.locator('.lt-auth input[type="email"]').fill(newEmail);
+await page.locator('.lt-auth input[type="password"]').fill("secret1");
+await page.locator(".lt-auth__captcha input").fill("TESTOK");
+await shot("auth-register");
+await page.locator(".lt-auth__submit").click();
+await page.waitForSelector(".lt-brand__name", { timeout: 8000 });
+check("register new @test.com enters own workspace", (await page.locator(".lt-user__role").innerText()).includes(newEmail));
+await nav("时间记录");
+check("new account has its own freshly seeded data", (await count(".lt-row")) === 34, `${await count(".lt-row")} rows`);
+await shot("new-account-records");
 
 await browser.close();
 

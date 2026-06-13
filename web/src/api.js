@@ -2,7 +2,7 @@
 const BASE = "/api";
 
 async function req(method, url, body) {
-  const opts = { method, headers: {} };
+  const opts = { method, headers: {}, credentials: "include" };
   if (body !== undefined) {
     opts.headers["content-type"] = "application/json";
     opts.body = JSON.stringify(body);
@@ -11,13 +11,22 @@ async function req(method, url, body) {
   if (!r.ok) {
     let msg = r.statusText;
     try { const j = await r.json(); msg = j.error || msg; } catch { /* ignore */ }
-    throw new Error(msg);
+    const err = new Error(msg);
+    err.status = r.status;
+    throw err;
   }
   const ct = r.headers.get("content-type") || "";
   return ct.includes("application/json") ? r.json() : r.text();
 }
 
 export const api = {
+  // auth
+  me: () => req("GET", "/auth/me"),
+  captcha: () => req("GET", "/auth/captcha"),
+  login: (creds) => req("POST", "/auth/login", creds),
+  register: (creds) => req("POST", "/auth/register", creds),
+  logout: () => req("POST", "/auth/logout", {}),
+
   bootstrap: () => req("GET", "/bootstrap"),
 
   // entries
