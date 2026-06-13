@@ -1,0 +1,81 @@
+/* ============================================================
+   Toggl Track 设计系统组件样式（从 _ds_bundle.js 迁移）
+   仅包含本应用使用到的组件：Button / Switch / Dialog
+   ============================================================ */
+
+/* ---- Button ---- */
+.tt-btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  font-family:var(--font-body);font-weight:var(--weight-bold);
+  border:1px solid transparent;border-radius:var(--radius-pill);
+  cursor:pointer;white-space:nowrap;text-decoration:none;
+  transition:background var(--dur-base) var(--ease-out),
+    color var(--dur-base) var(--ease-out),
+    border-color var(--dur-base) var(--ease-out),
+    box-shadow var(--dur-base) var(--ease-out),
+    transform var(--dur-fast) var(--ease-out);
+}
+.tt-btn:focus-visible{outline:none;box-shadow:var(--shadow-focus);}
+.tt-btn:active{transform:translateY(1px);}
+.tt-btn--sm{font-size:var(--text-sm);padding:7px 16px;}
+.tt-btn--md{font-size:var(--text-base);padding:10px 22px;}
+.tt-btn--lg{font-size:var(--text-md);padding:14px 30px;}
+.tt-btn--full{width:100%;}
+.tt-btn--primary{background:var(--color-primary);color:var(--color-on-primary);}
+.tt-btn--primary:hover{background:var(--color-primary-hover);}
+.tt-btn--primary:active{background:var(--color-primary-press);}
+.tt-btn--secondary{background:var(--surface-card);color:var(--text-primary);border-color:var(--border-default);}
+.tt-btn--secondary:hover{background:var(--surface-hover);border-color:var(--border-strong);}
+.tt-btn--ghost{background:transparent;color:var(--text-primary);}
+.tt-btn--ghost:hover{background:var(--surface-hover);}
+.tt-btn--dark{background:var(--plum-900);color:var(--white);}
+.tt-btn--dark:hover{background:var(--plum-800);}
+.tt-btn--danger{background:var(--status-danger);color:var(--white);}
+.tt-btn--danger:hover{filter:brightness(0.92);}
+.tt-btn:disabled,.tt-btn[aria-disabled="true"]{
+  opacity:.5;cursor:not-allowed;pointer-events:none;transform:none;
+}
+
+/* ---- Switch ---- */
+.tt-switch{display:inline-flex;align-items:center;gap:10px;font-family:var(--font-body);cursor:pointer;user-select:none;}
+.tt-switch input{position:absolute;opacity:0;width:0;height:0;}
+.tt-switch__track{
+  width:42px;height:24px;border-radius:var(--radius-pill);flex:none;
+  background:var(--gray-300);position:relative;
+  transition:background var(--dur-base) var(--ease-out);
+}
+.tt-switch__thumb{
+  position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:var(--radius-pill);
+  background:#fff;box-shadow:var(--shadow-sm);
+  transition:transform var(--dur-base) var(--ease-out);
+}
+.tt-switch input:checked + .tt-switch__track{background:var(--color-primary);}
+.tt-switch input:checked + .tt-switch__track .tt-switch__thumb{transform:translateX(18px);}
+.tt-switch input:focus-visible + .tt-switch__track{box-shadow:var(--shadow-focus);}
+.tt-switch__label{font-size:var(--text-base);color:var(--text-primary);}
+.tt-switch--disabled{opacity:.5;cursor:not-allowed;}
+
+/* ---- Dialog ---- */
+.tt-overlay{
+  position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;
+  background:rgba(28,10,38,.55);padding:24px;
+  animation:tt-fade var(--dur-base) var(--ease-out);
+}
+.tt-dialog{
+  background:var(--surface-card);border-radius:var(--radius-2xl);box-shadow:var(--shadow-xl);
+  width:100%;max-width:480px;max-height:90vh;overflow:auto;
+  font-family:var(--font-body);
+  animation:tt-pop var(--dur-slow) var(--ease-out);
+}
+.tt-dialog__head{display:flex;align-items:flex-start;gap:16px;padding:24px 24px 0;}
+.tt-dialog__title{flex:1;font-family:var(--font-display);font-size:var(--text-lg);font-weight:var(--weight-bold);color:var(--text-primary);margin:0;}
+.tt-dialog__x{
+  border:0;background:none;cursor:pointer;color:var(--text-tertiary);
+  width:32px;height:32px;border-radius:var(--radius-md);display:inline-flex;align-items:center;justify-content:center;flex:none;
+}
+.tt-dialog__x:hover{background:var(--surface-hover);color:var(--text-primary);}
+.tt-dialog__body{padding:12px 24px 20px;color:var(--text-secondary);font-size:var(--text-base);line-height:var(--leading-normal);}
+.tt-dialog__foot{display:flex;justify-content:flex-end;gap:10px;padding:0 24px 24px;}
+@keyframes tt-fade{from{opacity:0}to{opacity:1}}
+@keyframes tt-pop{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion: reduce){.tt-overlay,.tt-dialog{animation:none}}

@@ -1,0 +1,112 @@
+/* ============================================================
+   COLORS — Toggl Track
+   Base palette + semantic aliases + project-dot palette.
+   ============================================================ */
+:root {
+  /* ---- Brand: Plum (the signature dark) ---- */
+  --plum-950: #1C0A26;
+  --plum-900: #2C1338;   /* core brand dark — logo bg, dark sections */
+  --plum-800: #3C1E4C;
+  --plum-700: #522A66;
+  --plum-600: #6B3C82;
+
+  /* ---- Brand: Pink / Magenta (primary accent) ---- */
+  --pink-700: #B14FA6;
+  --pink-600: #CE5FBF;   /* hover / pressed */
+  --pink-500: #E57CD8;   /* PRIMARY — buttons, timer, highlights */
+  --pink-400: #EDA3E4;   /* light accent, sparkle */
+  --pink-300: #F4C5EF;
+  --pink-200: #FADCF7;
+  --pink-100: #FCECFB;
+
+  /* ---- Brand: Yellow & Peach (warm accents) ---- */
+  --yellow-400: #FFD166;
+  --yellow-300: #FFDE91;  /* core yellow — logo on dark, highlights */
+  --yellow-200: #FFEBBC;
+  --peach-400: #FBB68C;
+  --peach-300: #FCC8A6;   /* peach — logo on dark bg */
+  --peach-200: #FDDDC8;
+
+  /* ---- Neutrals (subtly plum-tinted, warm gray) ---- */
+  --white: #FFFFFF;
+  --gray-50:  #F8F6FA;
+  --gray-100: #F1EEF4;
+  --gray-200: #E4DFEA;
+  --gray-300: #CFC8D8;
+  --gray-400: #A99FB6;   /* matches the mauve-gray wordmark tone */
+  --gray-500: #837990;
+  --gray-600: #635A70;
+  --gray-700: #473F52;
+  --gray-800: #2F2937;
+  --gray-900: #1B1721;
+  --black: #14101A;
+
+  /* ---- Functional ---- */
+  --green-500:  #2DA608;   /* billable / success */
+  --green-100:  #E2F4DA;
+  --blue-500:   #0B83D9;   /* info / links */
+  --blue-100:   #DDEFFB;
+  --red-500:    #D92B2B;   /* danger / running-over */
+  --red-100:    #FBE0E0;
+  --orange-500: #E36A00;   /* warning */
+  --orange-100: #FCEBD9;
+
+  /* ============================================================
+     SEMANTIC ALIASES — reference these in components, not raw hues
+     ============================================================ */
+  /* Brand */
+  --color-brand:          var(--plum-900);
+  --color-primary:        var(--pink-500);
+  --color-primary-hover:  var(--pink-600);
+  --color-primary-press:  var(--pink-700);
+  --color-on-primary:     var(--plum-900);
+
+  /* Text */
+  --text-primary:    var(--plum-900);
+  --text-secondary:  var(--gray-600);
+  --text-tertiary:   var(--gray-500);
+  --text-disabled:   var(--gray-400);
+  --text-on-dark:    var(--white);
+  --text-on-dark-dim:var(--gray-300);
+  --text-link:       var(--blue-500);
+
+  /* Surfaces */
+  --surface-page:     var(--gray-50);
+  --surface-card:     var(--white);
+  --surface-subtle:   var(--gray-100);
+  --surface-hover:    var(--gray-100);
+  --surface-inverse:  var(--plum-900);
+  --surface-brand-soft: var(--pink-100);
+
+  /* Borders */
+  --border-subtle:  var(--gray-200);
+  --border-default: var(--gray-300);
+  --border-strong:  var(--gray-400);
+  --border-focus:   var(--pink-500);
+
+  /* Status */
+  --status-success: var(--green-500);
+  --status-info:    var(--blue-500);
+  --status-danger:  var(--red-500);
+  --status-warning: var(--orange-500);
+  --billable:       var(--green-500);
+
+  /* ============================================================
+     PROJECT PALETTE — the canonical Toggl Track project-dot colors.
+     Used for project/client color coding throughout the product.
+     ============================================================ */
+  --project-1:  #0B83D9;
+  --project-2:  #9E5BD9;
+  --project-3:  #D94182;
+  --project-4:  #E36A00;
+  --project-5:  #BF7000;
+  --project-6:  #2DA608;
+  --project-7:  #06A893;
+  --project-8:  #C9806B;
+  --project-9:  #465BB3;
+  --project-10: #990099;
+  --project-11: #C7AF14;
+  --project-12: #566614;
+  --project-13: #D92B2B;
+  --project-14: #525266;
+}

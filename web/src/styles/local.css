@@ -1,0 +1,16 @@
+/* LocalTrack — 应用级补充样式 */
+
+/* 加载 / 错误占位 */
+.lt-splash {
+  height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 10px; background: var(--surface-page); color: var(--text-secondary);
+}
+.lt-splash__mark { margin-bottom: 8px; }
+.lt-splash__msg { font-size: 1rem; font-weight: 700; color: var(--text-primary); }
+.lt-splash__sub { font-size: .82rem; color: var(--text-tertiary); max-width: 460px; text-align: center; line-height: 1.5; }
+
+/* DS Dialog 底部允许左右分布（编辑器/对话框） */
+.tt-dialog__foot { align-items: center; }
+
+/* 同步对话框宽一点 */
+.lt-syncdlg, .lt-reclass, .lt-export { max-width: 560px; }
