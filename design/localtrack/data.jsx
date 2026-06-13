@@ -74,15 +74,20 @@
     E(4, 960, 1020, "学习 · 系统设计阅读",        "learn", []),
     // 周六
     E(5, 600, 660,  "学习 · 论文阅读",           "learn", []),
+    // 企业微信同步进来、尚未精确分类的事项（演示自动分类）
+    E(3, 1050, 1110, "Sprint Review",            "meet", [], "wecom"),
+    E(1, 1080, 1140, "重构支付清算模块",          "misc", [], "wecom"),
   ];
 
   // ---- 目标 ----（actual 由 entries 实时计算）
   const goals = [
-    { id: "g_learn",  name: "每周学习投入",   period: "weekly",  kind: "min", hours: 4,  scope: { type: "project", id: "learn" } },
-    { id: "g_meet",   name: "每周会议上限",   period: "weekly",  kind: "max", hours: 8,  scope: { type: "project", id: "meet" } },
-    { id: "g_deep",   name: "每周深度工作",   period: "weekly",  kind: "min", hours: 10, scope: { type: "tag", id: "deep" } },
-    { id: "g_misc",   name: "每周杂事上限",   period: "weekly",  kind: "max", hours: 5,  scope: { type: "project", id: "misc" } },
-    { id: "g_arch",   name: "每月技术规划",   period: "monthly", kind: "min", hours: 8,  scope: { type: "project", id: "arch" }, monthActual: 6 },
+    { id: "g_learn",  name: "每周学习投入",   period: "weekly",  kind: "min",   hours: 4,  enabled: true,  scope: { type: "project", id: "learn" }, trend: [3.0, 2.5, 3.5, 3.0] },
+    { id: "g_meet",   name: "每周会议上限",   period: "weekly",  kind: "max",   hours: 8,  enabled: true,  scope: { type: "project", id: "meet" }, trend: [7.0, 9.5, 8.0, 8.5] },
+    { id: "g_deep",   name: "每周深度工作",   period: "weekly",  kind: "min",   hours: 10, enabled: true,  scope: { type: "tag", id: "deep" }, trend: [9.5, 11.0, 10.5, 12.0] },
+    { id: "g_focus",  name: "技术规划深度区间", period: "weekly", kind: "range", min: 3, max: 8, enabled: true,  scope: { type: "combo", all: [{ type: "project", id: "arch" }, { type: "tag", id: "deep" }] }, trend: [2.5, 4.0, 3.0, 3.5] },
+    { id: "g_mentor", name: "导师角色投入",   period: "weekly",  kind: "min",   hours: 6,  enabled: true,  scope: { type: "identity", id: "mentor" }, trend: [5.0, 6.5, 5.5, 7.0] },
+    { id: "g_misc",   name: "每周杂事上限",   period: "weekly",  kind: "max",   hours: 5,  enabled: false, scope: { type: "project", id: "misc" }, trend: [4.0, 3.0, 5.5, 3.5] },
+    { id: "g_arch",   name: "每月技术规划",   period: "monthly", kind: "min",   hours: 8,  enabled: true,  scope: { type: "project", id: "arch" }, monthActual: 6, trend: [6.0, 7.5, 8.0, 9.5] },
   ];
 
   // ---- 身份与职责 ----
@@ -131,7 +136,7 @@
   const projectById = (id) => projects.find((p) => p.id === id);
   const tagById = (id) => tags.find((t) => t.id === id);
 
-  const entryMinutes = (e) => e.end - e.start;
+  const entryMinutes = (e) => (e.end >= e.start ? e.end - e.start : (1440 - e.start) + e.end);
   const fmtClock = (min) => {
     const h = Math.floor(min / 60), m = min % 60;
     return String(h).padStart(2, "0") + ":" + String(m).padStart(2, "0");
@@ -150,11 +155,32 @@
     return h + ":" + String(m).padStart(2, "0") + ":00";
   };
 
-  // 某条记录是否匹配 scope（project / tag）
+  // 某条记录是否匹配 scope（project / tag / identity / responsibility / combo）
   const entryMatchesScope = (e, scope) => {
     if (scope.type === "project") return e.project === scope.id;
     if (scope.type === "tag") return e.tags.includes(scope.id);
+    if (scope.type === "identity") {
+      const idn = identities.find((i) => i.id === scope.id);
+      return idn ? idn.responsibilities.some((r) => entryMatchesScope(e, r.ref)) : false;
+    }
+    if (scope.type === "responsibility") {
+      for (const idn of identities) {
+        const r = idn.responsibilities.find((x) => x.id === scope.id);
+        if (r) return entryMatchesScope(e, r.ref);
+      }
+      return false;
+    }
+    if (scope.type === "combo") return scope.all.every((s) => entryMatchesScope(e, s));
     return false;
+  };
+
+  // scope 的可读标签
+  const scopeText = (scope) => {
+    if (scope.type === "project") { const p = projectById(scope.id); return p ? p.name : scope.id; }
+    if (scope.type === "tag") { const t = tagById(scope.id); return t ? "#" + t.name : scope.id; }
+    if (scope.type === "identity") { const i = identities.find((x) => x.id === scope.id); return i ? "身份 · " + i.name : scope.id; }
+    if (scope.type === "combo") return scope.all.map(scopeText).join(" ∩ ");
+    return scope.id;
   };
 
   const totalMinutes = (list) => list.reduce((s, e) => s + entryMinutes(e), 0);
@@ -186,19 +212,21 @@
 
   // 目标进度
   const goalProgress = (g, list) => {
-    let actual;
-    if (g.period === "monthly") {
-      actual = (g.monthActual || 0) * 60 + totalMinutes(list.filter((e) => entryMatchesScope(e, g.scope)));
-    } else {
-      actual = totalMinutes(list.filter((e) => entryMatchesScope(e, g.scope)));
+    let actual = totalMinutes(list.filter((e) => entryMatchesScope(e, g.scope)));
+    if (g.period === "monthly") actual += (g.monthActual || 0) * 60;
+    if (g.kind === "range") {
+      const min = g.min * 60, max = g.max * 60;
+      const ratio = max ? actual / max : 0;
+      let status = "met";
+      if (actual < min) status = "behind";
+      else if (actual > max) status = "over";
+      return { actual, target: max, min, max, ratio, status };
     }
     const target = g.hours * 60;
     const ratio = target ? actual / target : 0;
-    let status; // met | warn | over
-    if (g.kind === "min") status = actual >= target ? "met" : (ratio >= 0.8 ? "warn" : "warn");
+    let status;
+    if (g.kind === "min") status = actual >= target ? "met" : (ratio >= 0.85 ? "warn" : "behind");
     else status = actual <= target ? "met" : "over";
-    if (g.kind === "min" && actual >= target) status = "met";
-    if (g.kind === "min" && actual < target) status = ratio >= 0.85 ? "warn" : "behind";
     return { actual, target, ratio, status };
   };
 
@@ -209,13 +237,54 @@
     return { minutes, ratio: (minutes / total) * 100 };
   };
 
+  // ============================================================
+  //  自动分类引擎（关键词命中 → 项目 + 标签 + 原因 + 可信度）
+  // ============================================================
+  const classify = (text) => {
+    const s = (text || "").toLowerCase();
+    let project = null, projectReason = null;
+    for (const p of projects) {
+      const hit = p.keywords.find((k) => s.includes(k.toLowerCase()));
+      if (hit) { project = p.id; projectReason = hit; break; }
+    }
+    const tagsHit = [], tagReasons = [];
+    for (const t of tags) {
+      const hit = t.keywords.find((k) => s.includes(k.toLowerCase()));
+      if (hit) { tagsHit.push(t.id); tagReasons.push(hit); }
+    }
+    let confidence = 0;
+    if (project) confidence += 0.62;
+    if (tagsHit.length) confidence += (project ? 0.18 : 0.45) + Math.min(tagsHit.length - 1, 1) * 0.1;
+    confidence = Math.min(0.97, confidence || 0.3);
+    return { project, projectReason, tags: tagsHit, tagReasons, confidence };
+  };
+
+  // 记录分类状态： auto（自动）| manual（手动）| confirmed（已确认/已修正）
+  const cStatus = (e) => e.cstatus || (e.source === "wecom" ? "auto" : "manual");
+
+  // 针对一条记录给出“可应用”的分类建议（仅自动来源、未经人工确认的记录）
+  const classifySuggestion = (e) => {
+    if (cStatus(e) !== "auto") return null;
+    const c = classify(e.description);
+    const newProject = c.project && c.project !== e.project ? c.project : null;
+    const newTags = c.tags.filter((t) => !e.tags.includes(t));
+    if (!newProject && newTags.length === 0) return null;
+    return { newProject, newTags, reason: c.projectReason || c.tagReasons[0], confidence: c.confidence, raw: c };
+  };
+
+  // 多周趋势（最近 4 周，本周由实时数据填充）
+  const trendWeeks = ["5/19", "5/26", "6/2", "本周"];
+  const trendSeed = { total: [34, 39, 33], meet: [7, 9.5, 8], learn: [4, 3.5, 2.5] };
+
   window.LT = {
     projects, tags, entries, goals, identities,
     dayNames, dayDates,
     projectById, tagById,
     entryMinutes, fmtClock, fmtDur, fmtHrs, fmtTimer,
-    entryMatchesScope, totalMinutes, byProject, byTag, byDay, bySource,
+    entryMatchesScope, scopeText, totalMinutes, byProject, byTag, byDay, bySource,
     goalProgress, responsibilityActual,
+    classify, cStatus, classifySuggestion,
+    trendWeeks, trendSeed,
     // 展示区间（日历）
     dayStartMin: 7 * 60, dayEndMin: 22 * 60,
   };

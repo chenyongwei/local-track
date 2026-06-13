@@ -1,19 +1,32 @@
-/* LocalTrack — 时间记录页（按天分组列表 + 筛选 + 编辑） */
+/* LocalTrack — 时间记录页（分组列表 + 筛选 + 编辑 + 智能分类） */
 (function () {
   const { useState } = React;
   const Icons = window.LTIcons;
   const LT = window.LT;
   const { EntryEditor } = window.LTEditor;
-  const { ProjectDot, Tag } = window.TogglTrackDesignSystem_348856;
+  const { ProjectDot, Dialog, Button } = window.TogglTrackDesignSystem_348856;
 
   const SOURCE = { manual: "手动", wecom: "企业微信", import: "导入" };
 
+  function ClsChip({ e }) {
+    const st = LT.cStatus(e);
+    if (st === "manual") return null;
+    if (st === "confirmed")
+      return React.createElement("span", { className: "lt-cls lt-cls--confirmed", title: "已人工确认" },
+        React.createElement(Icons.Check, { width: 11, height: 11 }), "已确认");
+    const c = LT.classify(e.description);
+    const reason = c.project === e.project && c.projectReason ? "命中 “" + c.projectReason + "”" : "企业微信来源";
+    return React.createElement("span", { className: "lt-cls lt-cls--auto", title: "可信度 " + Math.round(c.confidence * 100) + "%" },
+      React.createElement(Icons.Sparkle, { width: 11, height: 11 }), "自动 · " + reason);
+  }
+
   function Row({ e, onClick }) {
     const proj = LT.projectById(e.project);
+    const cross = e.end < e.start;
     return (
       React.createElement("div", { className: "lt-row", onClick },
         React.createElement("div", { className: "lt-row__time" },
-          LT.fmtClock(e.start), React.createElement("span", null, LT.fmtClock(e.end))),
+          LT.fmtClock(e.start), React.createElement("span", null, LT.fmtClock(e.end) + (cross ? " +1" : ""))),
         React.createElement("div", { className: "lt-row__bar", style: { background: proj.color } }),
         React.createElement("div", { className: "lt-row__main" },
           React.createElement("div", { className: "lt-row__desc" }, e.description || "(无描述)"),
@@ -23,23 +36,64 @@
             e.tags.map((t) => {
               const tag = LT.tagById(t);
               return React.createElement("span", { key: t, className: "lt-row__tag" }, "#" + (tag ? tag.name : t));
-            }))
+            }),
+            React.createElement(ClsChip, { e }))
         ),
         e.source !== "manual" && React.createElement("span", { className: "lt-row__src lt-src--" + e.source },
           e.source === "wecom" && React.createElement(Icons.Sync, { width: 12, height: 12 }), SOURCE[e.source]),
-        React.createElement("span", { className: "lt-row__dur" }, LT.fmtDur(e.end - e.start)),
+        React.createElement("span", { className: "lt-row__dur" }, LT.fmtDur(LT.entryMinutes(e))),
         React.createElement("button", { className: "lt-row__edit", "aria-label": "编辑" },
           React.createElement(Icons.Edit, { width: 16, height: 16 }))
       )
     );
   }
 
+  function ReclassifyDialog({ entries, onApply, onClose }) {
+    const suggestions = entries.map((e) => ({ e, s: LT.classifySuggestion(e) })).filter((x) => x.s);
+    const [sel, setSel] = useState(() => Object.fromEntries(suggestions.map((x) => [x.e.id, true])));
+    const count = Object.values(sel).filter(Boolean).length;
+
+    const footer = React.createElement(React.Fragment, null,
+      React.createElement("div", { style: { flex: 1, fontSize: ".8rem", color: "var(--text-tertiary)" } },
+        "规则优先，可手动取消"),
+      React.createElement(Button, { variant: "ghost", onClick: onClose }, "取消"),
+      React.createElement(Button, { variant: "primary", disabled: count === 0, onClick: () => onApply(suggestions.filter((x) => sel[x.e.id])) }, "应用 " + count + " 项"));
+
+    return React.createElement(Dialog, { open: true, onClose, title: "智能分类 · 预览", footer, className: "lt-reclass" },
+      suggestions.length === 0
+        ? React.createElement("div", { style: { padding: "8px 0", color: "var(--text-secondary)" } }, "没有可优化的分类，全部记录均已合理归类。")
+        : suggestions.map(({ e, s }) => {
+            const cur = LT.projectById(e.project);
+            const np = s.newProject ? LT.projectById(s.newProject) : null;
+            return React.createElement("label", { key: e.id, className: "lt-sg" },
+              React.createElement("input", { type: "checkbox", checked: !!sel[e.id], onChange: (ev) => setSel((m) => ({ ...m, [e.id]: ev.target.checked })) }),
+              React.createElement("div", { className: "lt-sg__body" },
+                React.createElement("div", { className: "lt-sg__desc" }, e.description),
+                React.createElement("div", { className: "lt-sg__change" },
+                  np && React.createElement(React.Fragment, null,
+                    React.createElement("span", { className: "lt-sg__from" },
+                      React.createElement(ProjectDot, { color: cur.color }), cur.name),
+                    React.createElement(Icons.ChevR, { width: 13, height: 13 }),
+                    React.createElement("span", { className: "lt-sg__to" },
+                      React.createElement(ProjectDot, { color: np.color }), np.name)),
+                  s.newTags.map((t) => {
+                    const tag = LT.tagById(t);
+                    return React.createElement("span", { key: t, className: "lt-sg__addtag" }, "+#" + (tag ? tag.name : t));
+                  }))),
+              React.createElement("span", { className: "lt-sg__conf" }, Math.round(s.confidence * 100) + "%"));
+          })
+    );
+  }
+
   function RecordsPage({ entries, onUpdate, onCreate, onDelete }) {
     const [editing, setEditing] = useState(null);
     const [isNew, setIsNew] = useState(false);
+    const [reclass, setReclass] = useState(false);
     const [q, setQ] = useState("");
     const [proj, setProj] = useState("all");
     const [src, setSrc] = useState("all");
+
+    const suggestionCount = entries.filter((e) => LT.classifySuggestion(e)).length;
 
     const filtered = entries.filter((e) =>
       (proj === "all" || e.project === proj) &&
@@ -57,6 +111,14 @@
     };
     const save = (data) => { if (isNew) onCreate(data); else onUpdate(data.id, data); setEditing(null); };
     const del = (id) => { onDelete(id); setEditing(null); };
+    const applyReclass = (items) => {
+      items.forEach(({ e, s }) => onUpdate(e.id, {
+        project: s.newProject || e.project,
+        tags: Array.from(new Set([...e.tags, ...s.newTags])),
+        cstatus: "auto",
+      }));
+      setReclass(false);
+    };
 
     return (
       React.createElement("div", { className: "lt-page" },
@@ -76,6 +138,9 @@
           React.createElement("div", { className: "lt-rec__total" },
             React.createElement("span", null, filtered.length + " 条 · "),
             React.createElement("strong", null, LT.fmtDur(total))),
+          React.createElement("button", { className: "lt-btn-ghost", onClick: () => setReclass(true) },
+            React.createElement(Icons.Sparkle, { width: 15, height: 15 }), "智能分类",
+            suggestionCount > 0 && React.createElement("span", { className: "lt-pillcount" }, suggestionCount)),
           React.createElement("button", { className: "lt-btn-primary", onClick: openNew },
             React.createElement(Icons.Plus, { width: 17, height: 17 }), "新增记录")
         ),
@@ -93,7 +158,8 @@
           )
         ),
 
-        editing && React.createElement(EntryEditor, { entry: editing, isNew, onSave: save, onDelete: del, onClose: () => setEditing(null) })
+        editing && React.createElement(EntryEditor, { entry: editing, isNew, onSave: save, onDelete: del, onClose: () => setEditing(null) }),
+        reclass && React.createElement(ReclassifyDialog, { entries, onApply: applyReclass, onClose: () => setReclass(false) })
       )
     );
   }

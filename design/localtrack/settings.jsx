@@ -1,8 +1,76 @@
-/* LocalTrack — 设置页（企微同步 · 时间显示 · AI · 数据安全） */
+/* LocalTrack — 设置页（多日历同步 · 时间显示 · AI · 数据安全） */
 (function () {
   const { useState } = React;
   const Icons = window.LTIcons;
-  const { Switch } = window.TogglTrackDesignSystem_348856;
+  const LT = window.LT;
+  const { Switch, Dialog, Button, ProjectDot } = window.TogglTrackDesignSystem_348856;
+
+  // 支持的日历来源（企业微信 / Gmail / Outlook·Hotmail）
+  const PROVIDERS = [
+    { id: "wecom",   name: "企业微信",         kind: "CalDAV",           color: "#07C160", glyph: "企", account: "chen.yz@company.com", last: "今天 09:12" },
+    { id: "gmail",   name: "Gmail 日历",       kind: "Google Calendar",  color: "#EA4335", glyph: "G",  account: "chen.yz@gmail.com",    last: "今天 08:50" },
+    { id: "outlook", name: "Outlook / Hotmail", kind: "Microsoft 365",    color: "#0F6CBD", glyph: "O",  account: "chen.yz@hotmail.com",  last: null },
+  ];
+  const providerOf = (id) => PROVIDERS.find((p) => p.id === id) || PROVIDERS[0];
+
+  // 同步预览的示例事件（带来源）
+  const SYNC_EVENTS = [
+    { title: "每日站会",          source: "wecom",   time: "周一 09:00–09:30", status: "matched",  project: "meet" },
+    { title: "架构评审 · 数据迁移", source: "wecom",   time: "周五 09:30–11:00", status: "new",      project: "arch" },
+    { title: "跨团队沟通会",       source: "wecom",   time: "周二 16:30–17:30", status: "update",   project: "meet", note: "时间由 17:00 调整为 16:30" },
+    { title: "客户对齐会",         source: "wecom",   time: "周三 14:00–15:00", status: "conflict", project: "meet", note: "本地已手动修改，与远端冲突" },
+    { title: "系统设计读书会",      source: "gmail",   time: "周四 20:00–21:30", status: "new",      project: "learn" },
+    { title: "产品评审 Sync",      source: "gmail",   time: "周二 11:00–12:00", status: "matched",  project: "meet" },
+    { title: "团队午餐",          source: "outlook", time: "周五 12:00–13:00", status: "new",      project: "misc" },
+    { title: "1:1 · 直属上级",     source: "outlook", time: "周三 17:00–17:30", status: "new",      project: "team" },
+  ];
+  const SYNC_META = {
+    matched:  { label: "已同步", cls: "matched" },
+    new:      { label: "新增",   cls: "new" },
+    update:   { label: "更新",   cls: "update" },
+    conflict: { label: "冲突",   cls: "conflict" },
+  };
+
+  function Mark({ p, size }) {
+    return React.createElement("span", {
+      className: "lt-srcmark",
+      style: { background: p.color, width: size || 18, height: size || 18, fontSize: (size ? size * 0.4 : 8) + "px" },
+    }, p.glyph);
+  }
+
+  function SyncPreviewDialog({ dry, events, onClose }) {
+    const cnt = (s) => events.filter((e) => e.status === s).length;
+    const applyN = cnt("new") + cnt("update");
+    const footer = React.createElement(React.Fragment, null,
+      React.createElement("div", { style: { flex: 1, fontSize: ".78rem", color: dry ? "var(--orange-500)" : "var(--text-tertiary)", fontWeight: 600 } },
+        dry ? "Dry-run：仅预览，不写入本地" : "冲突按“保留本地修改”策略处理"),
+      React.createElement(Button, { variant: "ghost", onClick: onClose }, "关闭"),
+      React.createElement(Button, { variant: "primary", disabled: dry || applyN === 0, onClick: onClose }, "应用同步 " + applyN + " 项"));
+    return React.createElement(Dialog, { open: true, onClose, title: "同步预览 · 最近 14 天", footer, className: "lt-syncdlg" },
+      React.createElement("div", { className: "lt-syncsum" },
+        React.createElement("span", { className: "lt-cls lt-syncpill--new" }, "新增 " + cnt("new")),
+        React.createElement("span", { className: "lt-cls lt-syncpill--update" }, "更新 " + cnt("update")),
+        React.createElement("span", { className: "lt-cls lt-syncpill--conflict" }, "冲突 " + cnt("conflict")),
+        React.createElement("span", { className: "lt-cls lt-syncpill--matched" }, "无变化 " + cnt("matched"))),
+      events.length === 0
+        ? React.createElement("div", { style: { padding: "10px 0", color: "var(--text-secondary)" } }, "没有已连接的日历来源。")
+        : events.map((e, i) => {
+            const p = LT.projectById(e.project);
+            const src = providerOf(e.source);
+            const m = SYNC_META[e.status];
+            return React.createElement("div", { key: i, className: "lt-syncrow" },
+              React.createElement("span", { className: "lt-syncrow__st lt-syncpill--" + m.cls }, m.label),
+              React.createElement("div", { className: "lt-syncrow__body" },
+                React.createElement("div", { className: "lt-syncrow__title" }, e.title),
+                React.createElement("div", { className: "lt-syncrow__meta" },
+                  React.createElement("span", { className: "lt-syncrow__source" }, React.createElement(Mark, { p: src }), src.name),
+                  " · " + e.time,
+                  e.note && React.createElement("span", { className: "lt-syncrow__note" }, " · " + e.note))),
+              React.createElement("span", { className: "lt-syncrow__proj" },
+                React.createElement(ProjectDot, { color: p.color }), p.name));
+          })
+    );
+  }
 
   function Card({ icon, title, sub, children }) {
     return (
@@ -37,24 +105,52 @@
     const [autoClass, setAutoClass] = useState(true);
     const [keepReports, setKeepReports] = useState(true);
     const [syncDays, setSyncDays] = useState(14);
+    const [sync, setSync] = useState(null);
+    const [accts, setAccts] = useState({
+      wecom:   { connected: true,  enabled: true },
+      gmail:   { connected: true,  enabled: true },
+      outlook: { connected: false, enabled: false },
+    });
+
+    const setA = (id, patch) => setAccts((a) => ({ ...a, [id]: { ...a[id], ...patch } }));
+    const activeIds = PROVIDERS.filter((p) => accts[p.id].connected && accts[p.id].enabled).map((p) => p.id);
+    const events = SYNC_EVENTS.filter((e) => activeIds.includes(e.source));
+    const connectedCount = PROVIDERS.filter((p) => accts[p.id].connected).length;
+
+    const AccountRow = (p) => {
+      const st = accts[p.id];
+      return React.createElement("div", { key: p.id, className: "lt-acct" + (st.connected && !st.enabled ? " is-off" : "") },
+        React.createElement(Mark, { p, size: 34 }),
+        React.createElement("div", { className: "lt-acct__info" },
+          React.createElement("div", { className: "lt-acct__name" }, p.name,
+            React.createElement("span", { className: "lt-acct__kind" }, p.kind)),
+          React.createElement("div", { className: "lt-acct__sub" },
+            st.connected ? p.account + (p.last ? " · 上次同步 " + p.last : " · 待首次同步") : "未连接")),
+        React.createElement("div", { className: "lt-acct__right" },
+          st.connected
+            ? React.createElement(React.Fragment, null,
+                React.createElement("button", { className: "lt-acct__unlink", onClick: () => setA(p.id, { connected: false, enabled: false }) }, "断开"),
+                React.createElement(Switch, { checked: st.enabled, onChange: (e) => setA(p.id, { enabled: e.target.checked }) }))
+            : React.createElement("button", { className: "lt-btn-ghost", onClick: () => setA(p.id, { connected: true, enabled: true }) },
+                React.createElement(Icons.Plus, { width: 14, height: 14 }), "连接")));
+    };
 
     return (
       React.createElement("div", { className: "lt-page lt-setpage" },
-        React.createElement(Card, { icon: Icons.Sync, title: "企业微信日历同步", sub: "通过 CalDAV 同步日程，减少会议重复录入" },
-          React.createElement(Row, { label: "CalDAV 账号" }, React.createElement(Inp, { defaultValue: "chen.yz@company.com", placeholder: "邮箱账号" })),
-          React.createElement(Row, { label: "CalDAV 地址" }, React.createElement(Inp, { defaultValue: "https://caldav.wecom.work/calendar/", placeholder: "服务器地址" })),
+        React.createElement(Card, { icon: Icons.Calendar, title: "日历同步", sub: "连接多个日历来源，自动导入日程并归类，减少重复录入" },
+          React.createElement("div", { className: "lt-acctlist" }, PROVIDERS.map(AccountRow)),
           React.createElement(Row, { label: "同步范围", hint: "最近 N 天日程" }, React.createElement(Inp, { type: "number", value: syncDays, style: { width: 90 }, onChange: (e) => setSyncDays(e.target.value) })),
           React.createElement(Row, { label: "冲突处理策略", hint: "本地记录被修改后再次同步" },
-            React.createElement(Sel, { value: "ask", onChange: () => {}, options: [{ v: "keep", l: "保留本地修改" }, { v: "wecom", l: "以企业微信为准" }, { v: "ask", l: "每次询问" }] })),
+            React.createElement(Sel, { value: "keep", onChange: () => {}, options: [{ v: "keep", l: "保留本地修改" }, { v: "remote", l: "以远端为准" }, { v: "ask", l: "每次询问" }] })),
           React.createElement(Row, { label: "同步记录自动分类", hint: "按关键词归类项目与标签" }, React.createElement(Switch, { checked: autoClass, onChange: (e) => setAutoClass(e.target.checked) })),
           React.createElement(Row, { label: "Dry-run 预览模式", hint: "仅预览变更，不写入" }, React.createElement(Switch, { checked: dry, onChange: (e) => setDry(e.target.checked) })),
           React.createElement("div", { className: "lt-set__foot" },
             React.createElement("div", { className: "lt-syncstat" },
               React.createElement("span", { className: "lt-syncstat__dot" }),
-              "上次同步 今天 09:12 · 新增 6 · 更新 2 · 无错误"),
+              "已连接 " + connectedCount + " 个日历 · 上次同步 今天 09:12 · 无错误"),
             React.createElement("div", { style: { display: "flex", gap: 10 } },
-              React.createElement("button", { className: "lt-btn-ghost" }, "预览变更"),
-              React.createElement("button", { className: "lt-btn-primary" }, React.createElement(Icons.Sync, { width: 15, height: 15 }), "立即同步")))
+              React.createElement("button", { className: "lt-btn-ghost", onClick: () => setSync("preview") }, "预览变更"),
+              React.createElement("button", { className: "lt-btn-primary", onClick: () => setSync("run") }, React.createElement(Icons.Sync, { width: 15, height: 15 }), "全部同步")))
         ),
 
         React.createElement(Card, { icon: Icons.Clock, title: "时间与显示" },
@@ -92,7 +188,8 @@
               React.createElement("button", { className: "lt-btn-ghost" }, "从备份恢复"))),
           React.createElement(Row, { label: "演示数据", hint: "重置为初始的一周示例" },
             React.createElement("button", { className: "lt-btn-ghost", onClick: reset }, "重置演示数据"))
-        )
+        ),
+        sync && React.createElement(SyncPreviewDialog, { dry, events, onClose: () => setSync(null) })
       )
     );
   }

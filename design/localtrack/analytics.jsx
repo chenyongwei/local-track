@@ -3,7 +3,7 @@
   const { useState } = React;
   const Icons = window.LTIcons;
   const LT = window.LT;
-  const { ProjectDot } = window.TogglTrackDesignSystem_348856;
+  const { ProjectDot, Dialog, Button } = window.TogglTrackDesignSystem_348856;
 
   // ---- 甜甜圈 ----
   function Donut({ data, total }) {
@@ -85,7 +85,7 @@
             React.createElement("div", { className: "lt-ai__spark" }, React.createElement(Icons.Sparkle, { width: 18, height: 18 })),
             React.createElement("div", null,
               React.createElement("div", { className: "lt-ai__h" }, "AI 周报"),
-              React.createElement("div", { className: "lt-ai__sub" }, "6月8日 – 14日 · 基于 28 条记录"))),
+              React.createElement("div", { className: "lt-ai__sub" }, "6月8日 – 14日 · 基于 " + entries.length + " 条记录"))),
           React.createElement("button", { className: "lt-btn-ghost" },
             React.createElement(Icons.Sparkle, { width: 15, height: 15 }), "重新生成")),
 
@@ -119,8 +119,103 @@
     );
   }
 
+  // ---- 多周趋势 ----
+  function Trend({ entries }) {
+    const liveTotal = +(LT.totalMinutes(entries) / 60).toFixed(1);
+    const liveMeet = +(LT.totalMinutes(entries.filter((e) => e.project === "meet")) / 60).toFixed(1);
+    const liveLearn = +(LT.totalMinutes(entries.filter((e) => e.project === "learn")) / 60).toFixed(1);
+    const series = [
+      { name: "总投入", color: "var(--plum-600)", data: [...LT.trendSeed.total, liveTotal] },
+      { name: "会议",   color: "var(--project-4)", data: [...LT.trendSeed.meet, liveMeet] },
+      { name: "学习",   color: "var(--project-6)", data: [...LT.trendSeed.learn, liveLearn] },
+    ];
+    const W = 560, H = 180, PAD = 28;
+    const max = Math.max(...series.flatMap((s) => s.data)) * 1.15 || 1;
+    const x = (i) => PAD + i / (LT.trendWeeks.length - 1) * (W - PAD * 2);
+    const y = (v) => H - PAD - (v / max) * (H - PAD * 2);
+    return (
+      React.createElement("div", { className: "lt-card lt-pad", style: { marginBottom: 20 } },
+        React.createElement("div", { className: "lt-sechead" },
+          React.createElement("span", { className: "lt-sechead__t" }, "投入趋势"),
+          React.createElement("div", { className: "lt-trend__leg" },
+            series.map((s) => React.createElement("span", { key: s.name, className: "lt-trend__legi" },
+              React.createElement("span", { className: "lt-trend__dot", style: { background: s.color } }), s.name)))),
+        React.createElement("svg", { className: "lt-trend", viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: "none" },
+          [0.25, 0.5, 0.75, 1].map((f, i) =>
+            React.createElement("line", { key: i, x1: PAD, x2: W - PAD, y1: y(max * f), y2: y(max * f), stroke: "var(--border-subtle)", strokeWidth: 1 })),
+          series.map((s) =>
+            React.createElement("g", { key: s.name },
+              React.createElement("path", { d: s.data.map((v, i) => (i ? "L" : "M") + x(i) + " " + y(v)).join(" "), fill: "none", stroke: s.color, strokeWidth: 2.5, strokeLinecap: "round", strokeLinejoin: "round" }),
+              s.data.map((v, i) => React.createElement("circle", { key: i, cx: x(i), cy: y(v), r: 3.5, fill: "var(--surface-card)", stroke: s.color, strokeWidth: 2 })))),
+          LT.trendWeeks.map((w, i) =>
+            React.createElement("text", { key: w, x: x(i), y: H - 6, textAnchor: "middle", className: "lt-trend__x" }, w))
+        )
+      )
+    );
+  }
+
+  // ---- 导出弹窗 ----
+  const EXPORT_FIELDS = [
+    { k: "description", l: "描述" }, { k: "project", l: "项目" }, { k: "tags", l: "标签" },
+    { k: "start", l: "开始" }, { k: "end", l: "结束" }, { k: "duration", l: "时长" },
+    { k: "source", l: "来源" },
+  ];
+  function ExportDialog({ entries, onClose }) {
+    const [fmt, setFmt] = useState("csv");
+    const [fields, setFields] = useState(() => Object.fromEntries(EXPORT_FIELDS.map((f) => [f.k, true])));
+    const [withGoals, setWithGoals] = useState(true);
+    const sel = EXPORT_FIELDS.filter((f) => fields[f.k]);
+    const SRC = { manual: "手动录入", wecom: "企业微信", import: "导入" };
+    const cell = (e, k) => {
+      if (k === "project") return LT.projectById(e.project).name;
+      if (k === "tags") return e.tags.map((t) => { const x = LT.tagById(t); return x ? x.name : t; }).join("|");
+      if (k === "start") return LT.dayDates[e.day] + " " + LT.fmtClock(e.start);
+      if (k === "end") return LT.dayDates[e.day] + " " + LT.fmtClock(e.end);
+      if (k === "duration") return (LT.entryMinutes(e) / 60).toFixed(2) + "h";
+      if (k === "source") return SRC[e.source];
+      return e[k];
+    };
+    const doExport = () => {
+      const rows = [sel.map((f) => f.l)].concat(entries.map((e) => sel.map((f) => cell(e, f.k))));
+      const csv = rows.map((r) => r.map((c) => '"' + String(c).replace(/"/g, '""') + '"').join(",")).join("\n");
+      const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "localtrack_6.8-6.14." + (fmt === "xlsx" ? "csv" : "csv");
+      a.click();
+      onClose();
+    };
+    const footer = React.createElement(React.Fragment, null,
+      React.createElement("div", { style: { flex: 1, fontSize: ".78rem", color: "var(--text-tertiary)" } }, entries.length + " 条 · " + sel.length + " 列"),
+      React.createElement(Button, { variant: "ghost", onClick: onClose }, "取消"),
+      React.createElement(Button, { variant: "primary", disabled: sel.length === 0, onClick: doExport }, "导出"));
+    return React.createElement(Dialog, { open: true, onClose, title: "导出数据", footer, className: "lt-export" },
+      React.createElement("div", { className: "lt-exp__row" },
+        React.createElement("span", { className: "lt-exp__lbl" }, "日期范围"),
+        React.createElement("input", { className: "lt-input lt-input--sm", type: "date", defaultValue: "2026-06-08" }),
+        React.createElement("span", { className: "lt-dash" }, "至"),
+        React.createElement("input", { className: "lt-input lt-input--sm", type: "date", defaultValue: "2026-06-14" })),
+      React.createElement("div", { className: "lt-exp__row" },
+        React.createElement("span", { className: "lt-exp__lbl" }, "格式"),
+        React.createElement("div", { className: "lt-radio" },
+          React.createElement("button", { className: "lt-radio__b" + (fmt === "csv" ? " is-on" : ""), onClick: () => setFmt("csv") }, "CSV"),
+          React.createElement("button", { className: "lt-radio__b" + (fmt === "xlsx" ? " is-on" : ""), onClick: () => setFmt("xlsx") }, "XLSX"))),
+      React.createElement("div", { className: "lt-exp__fields" },
+        React.createElement("span", { className: "lt-exp__lbl" }, "导出列"),
+        React.createElement("div", { className: "lt-chipgrid" },
+          EXPORT_FIELDS.map((f) =>
+            React.createElement("button", { key: f.k, className: "lt-chip lt-chip--sm" + (fields[f.k] ? " is-on" : ""),
+              style: fields[f.k] ? { borderColor: "var(--pink-500)", background: "var(--pink-100)", color: "var(--text-primary)" } : null,
+              onClick: () => setFields((m) => ({ ...m, [f.k]: !m[f.k] })) }, f.l)))),
+      React.createElement("label", { className: "lt-crosstoggle", style: { margin: "4px 0 0" } },
+        React.createElement("input", { type: "checkbox", checked: withGoals, onChange: (e) => setWithGoals(e.target.checked) }),
+        "附带目标完成情况与身份职责统计")
+    );
+  }
+
   function AnalyticsPage({ entries }) {
     const total = LT.totalMinutes(entries);
+    const [exportOpen, setExport] = useState(false);
     const proj = LT.byProject(entries);
     const tagData = LT.byTag(entries);
     const maxTag = Math.max(...tagData.map((t) => t.minutes), 1);
@@ -129,6 +224,12 @@
 
     return (
       React.createElement("div", { className: "lt-page" },
+        React.createElement("div", { className: "lt-an__bar" },
+          React.createElement("span", { className: "lt-an__range" },
+            React.createElement(Icons.Calendar, { width: 15, height: 15 }), "6月 8日 – 14日"),
+          React.createElement("div", { style: { flex: 1 } }),
+          React.createElement("button", { className: "lt-btn-ghost", onClick: () => setExport(true) },
+            React.createElement(Icons.Download, { width: 15, height: 15 }), "导出")),
         React.createElement("div", { className: "lt-kpis" },
           React.createElement("div", { className: "lt-kpi" },
             React.createElement("div", { className: "lt-kpi__v" }, LT.fmtDur(total)),
@@ -176,7 +277,10 @@
                   React.createElement("span", { className: "lt-tagbar__fill", style: { width: (t.minutes / maxTag * 100) + "%", background: t.tag.color } })),
                 React.createElement("span", { className: "lt-tagbar__v" }, LT.fmtDur(t.minutes)))))),
 
-        React.createElement(AIReport, { entries })
+        React.createElement(Trend, { entries }),
+
+        React.createElement(AIReport, { entries }),
+        exportOpen && React.createElement(ExportDialog, { entries, onClose: () => setExport(false) })
       )
     );
   }
