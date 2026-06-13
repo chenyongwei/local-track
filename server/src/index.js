@@ -527,7 +527,15 @@ if (fs.existsSync(webDist)) {
   app.get(/^\/(?!api\/).*/, (req, res) => res.sendFile(path.join(webDist, "index.html")));
 }
 
-app.listen(PORT, () => {
-  console.log(`LocalTrack server  →  http://localhost:${PORT}`);
-  console.log(`SQLite database     →  ${dbPath}`);
-});
+export function start(port = PORT) {
+  return app.listen(port, () => {
+    console.log(`LocalTrack server  →  http://localhost:${port}`);
+    console.log(`SQLite database     →  ${dbPath}`);
+  });
+}
+
+// 仅在被直接运行时监听端口（被测试 import 时不自动起服务）
+const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (isMain) start();
+
+export { app };

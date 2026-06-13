@@ -14,7 +14,14 @@
     "build": "npm -w web run build",
     "start": "npm -w server start",
     "seed": "npm -w server run seed",
-    "serve": "npm run build && npm -w server start"
+    "serve": "npm run build && npm -w server start",
+    "test": "npm -w server test",
+    "test:unit": "npm -w server test",
+    "test:e2e": "npm run build && node e2e/run.mjs",
+    "test:all": "npm run test:unit && npm run test:e2e"
+  },
+  "devDependencies": {
+    "playwright": "^1.49.1"
   },
   "engines": {
     "node": ">=20.11"

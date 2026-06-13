@@ -130,9 +130,18 @@ local-track/
 
 ## 测试
 
-后端各接口已通过 `curl` 验证；前端以 Playwright 无头浏览器做端到端冒烟（加载、各页渲染、智能分类对话框、AI 周报、示例同步预览，11/11 通过，无运行时报错）。
+```bash
+npm test          # 后端单元 + 接口集成测试（node --test，44 个用例）
+npm run test:e2e  # 端到端（构建前端 → 临时库起服务 → Playwright 跑全部交互）
+npm run test:all  # 两者一起跑
+```
 
-> 依赖审计：仅 `vite`/`esbuild` 的**开发服务器**存在 advisory（需 vite 8 的破坏性升级修复），不影响生产后端与已构建前端。
+- **后端单元/集成**（`server/test/`）：`domain`（时长/聚合/目标进度/范围匹配）、`classify`（自动分类/建议）、`aiReport`、`ics` 解析、`calendar` diff/apply，以及对真实 Express+SQLite 实例的 `api` 集成测试。
+- **端到端**（`e2e/`，Playwright 无头 Chromium，覆盖全部页面与动作 **42 项断言**）：日历周/日视图切换、拖拽新建/编辑/拖动/删除；记录搜索与筛选、智能分类预览+应用、新增/删除；目标启用停用（含刷新后持久化）；身份职责开关；统计 KPI + 后端 AI 周报 + CSV 导出下载；项目/标签改名/改色/关键词/增删；设置里账号连接断开、同步设置、AI 外部告警、示例同步预览+应用、`.ics` 导入预览+应用、重置演示数据；外观 Tweaks（强调色/侧栏/密度）；顶栏计时器起停建记录。截图输出到 `e2e/screenshots/`。
+
+> 端到端首次运行前需安装浏览器：`npx playwright install chromium`。
+>
+> 依赖审计：仅 `vite`/`esbuild` 的**开发服务器**存在 advisory（需 vite 8 的破坏性升级修复），不影响生产后端、已构建前端与运行时。
 
 ---
 

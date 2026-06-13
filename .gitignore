@@ -17,3 +17,6 @@ server/data/backups/
 
 # OS
 .DS_Store
+
+# e2e screenshots
+e2e/screenshots/
