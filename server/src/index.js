@@ -9,7 +9,7 @@ import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 
 import {
-  db, dbPath, ensureSeeded, seedUser, serverSecret,
+  db, dbPath, ensureSeeded, seedDemo, seedStarter, seedSample, serverSecret, DEMO_EMAIL,
   allProjects, allTags, allEntries, allGoals, allIdentities, allAccounts,
   getSettings, saveSettings,
   mapEntry, mapProject, mapTag, mapGoal, mapIdentity, mapAccount, mapUser,
@@ -70,7 +70,7 @@ app.post("/api/auth/register", wrap((req, res) => {
   if (!password || String(password).length < 6) return res.status(400).json({ error: "密码至少 6 位" });
   if (getUserByEmail(email)) return res.status(409).json({ error: "该邮箱已注册，请直接登录" });
   const user = createUser({ email, name: (name || String(email).split("@")[0]).trim(), pass: hashPassword(password) });
-  seedUser(user.id);
+  seedStarter(user.id); // 新账户为通用空白工作区（无演示人设数据）
   const token = createSession(user.id);
   setSessionCookie(res, token);
   res.status(201).json({ user: mapUser(user), token });
@@ -226,7 +226,7 @@ app.get("/api/goals", wrap((req, res) => res.json(allGoals(req.userId))));
 app.post("/api/goals", wrap((req, res) => {
   const b = req.body || {}, id = b.id || uid("g_");
   const pos = db.prepare("SELECT COALESCE(MAX(position),-1)+1 n FROM goals WHERE user_id=?").get(req.userId).n;
-  db.prepare(`INSERT INTO goals(user_id,id,name,period,kind,hours,min,max,enabled,scope,monthActual,trend,position) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`)
+  db.prepare(`INSERT INTO goals(user_id,id,name,period,kind,hours,min,max,enabled,scope,monthActual,trend,position) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`)
     .run(req.userId, id, b.name || "新目标", b.period || "weekly", b.kind || "min",
       b.hours ?? null, b.min ?? null, b.max ?? null, bool(b.enabled ?? true),
       JSON.stringify(b.scope || { type: "project", id: "dev" }), b.monthActual ?? null, JSON.stringify(b.trend || [0, 0, 0]), pos);
@@ -454,7 +454,15 @@ app.post("/api/data/restore", wrap((req, res) => {
 }));
 
 app.post("/api/data/reset", wrap((req, res) => {
-  seedUser(req.userId);
+  const u = getUserById(req.userId);
+  if (u && u.email === DEMO_EMAIL) seedDemo(req.userId); // 演示账户恢复人设演示周
+  else seedStarter(req.userId);                          // 普通账户恢复为空白工作区
+  res.json({ ok: true, ...bootstrapPayload(req.userId) });
+}));
+
+// 批量创建“样例数据”（描述带【样例】标记，可重复点击追加一批）
+app.post("/api/data/sample", wrap((req, res) => {
+  seedSample(req.userId);
   res.json({ ok: true, ...bootstrapPayload(req.userId) });
 }));
 

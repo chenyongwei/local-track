@@ -149,7 +149,8 @@ const insGoal = db.prepare("INSERT INTO goals(user_id,id,name,period,kind,hours,
 const insIdentity = db.prepare("INSERT INTO identities(user_id,id,name,active,descr,responsibilities,position) VALUES(@user_id,@id,@name,@active,@descr,@responsibilities,@position)");
 const insAccount = db.prepare("INSERT INTO calendar_accounts(user_id,id,name,kind,color,glyph,account,last,connected,enabled,position) VALUES(@user_id,@id,@name,@kind,@color,@glyph,@account,@last,@connected,@enabled,@position)");
 
-export const seedUser = db.transaction((userId) => {
+// ---- 演示账户：完整人设演示周 ----
+export const seedDemo = db.transaction((userId) => {
   for (const t of ["projects", "tags", "entries", "goals", "identities", "calendar_accounts", "reports"]) {
     db.prepare(`DELETE FROM ${t} WHERE user_id=?`).run(userId);
   }
@@ -173,6 +174,43 @@ export const seedUser = db.transaction((userId) => {
   saveSettings(userId, seed.settings);
 });
 
+const clearUser = (userId) => {
+  for (const t of ["projects", "tags", "entries", "goals", "identities", "calendar_accounts", "reports"]) {
+    db.prepare(`DELETE FROM ${t} WHERE user_id=?`).run(userId);
+  }
+};
+
+// ---- 新账户：通用空白工作区（仅通用项目/标签/未连接日历，无任何记录/目标/身份）----
+export const seedStarter = db.transaction((userId) => {
+  clearUser(userId);
+  seed.starterProjects.forEach((p) => insProject.run({ user_id: userId, ...p, keywords: JSON.stringify(p.keywords), archived: p.archived ? 1 : 0 }));
+  seed.starterTags.forEach((t) => insTag.run({ user_id: userId, ...t, keywords: JSON.stringify(t.keywords) }));
+  seed.starterAccounts.forEach((a) => insAccount.run({ user_id: userId, ...a, connected: a.connected ? 1 : 0, enabled: a.enabled ? 1 : 0 }));
+  saveSettings(userId, seed.settings);
+});
+
+const newId = (p = "e") => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+
+// ---- 按需批量创建“样例数据”（描述以【样例】标记，明显可识别）----
+export const seedSample = db.transaction((userId) => {
+  // 确保样例所需的通用项目/标签存在（不覆盖既有）
+  seed.starterProjects.forEach((p) => db.prepare("INSERT OR IGNORE INTO projects(user_id,id,name,color,keywords,archived,position) VALUES(?,?,?,?,?,?,?)").run(userId, p.id, p.name, p.color, JSON.stringify(p.keywords), 0, p.position));
+  seed.starterTags.forEach((t) => db.prepare("INSERT OR IGNORE INTO tags(user_id,id,name,color,keywords,position) VALUES(?,?,?,?,?,?)").run(userId, t.id, t.name, t.color, JSON.stringify(t.keywords), t.position));
+  // 样例记录：每次调用追加一批（id 唯一）
+  seed.sampleEntryTemplates.forEach((e) => insEntry.run({ user_id: userId, id: newId("e"), day: e.day, start: e.start, end: e.end, description: e.description, project: e.project, tags: JSON.stringify(e.tags), source: "manual", cstatus: null, crossday: 0, uid: null, created_at: Date.now() }));
+  // 样例目标 / 身份：按名称去重，避免重复点击堆叠
+  seed.sampleGoalTemplates.forEach((g) => {
+    if (db.prepare("SELECT 1 FROM goals WHERE user_id=? AND name=?").get(userId, g.name)) return;
+    const pos = db.prepare("SELECT COALESCE(MAX(position),-1)+1 n FROM goals WHERE user_id=?").get(userId).n;
+    insGoal.run({ user_id: userId, id: newId("g_"), name: g.name, period: g.period, kind: g.kind, hours: g.hours, min: g.min, max: g.max, enabled: 1, scope: JSON.stringify(g.scope), monthActual: null, trend: JSON.stringify(g.trend), position: pos });
+  });
+  seed.sampleIdentityTemplates.forEach((idn) => {
+    if (db.prepare("SELECT 1 FROM identities WHERE user_id=? AND name=?").get(userId, idn.name)) return;
+    const pos = db.prepare("SELECT COALESCE(MAX(position),-1)+1 n FROM identities WHERE user_id=?").get(userId).n;
+    insIdentity.run({ user_id: userId, id: newId("id_"), name: idn.name, active: idn.active ? 1 : 0, descr: idn.desc, responsibilities: JSON.stringify(idn.responsibilities), position: pos });
+  });
+});
+
 export const DEMO_EMAIL = "demo@test.com";
 export const DEMO_PASSWORD = "demo1234";
 
@@ -182,9 +220,9 @@ export function ensureSeeded() {
   let demo = getUserByEmail(DEMO_EMAIL);
   if (!demo) {
     demo = createUser({ email: DEMO_EMAIL, name: "演示账户", pass: hashPassword(DEMO_PASSWORD) });
-    seedUser(demo.id);
+    seedDemo(demo.id);
   } else if (db.prepare("SELECT COUNT(*) n FROM projects WHERE user_id=?").get(demo.id).n === 0) {
-    seedUser(demo.id);
+    seedDemo(demo.id);
   }
 }
 

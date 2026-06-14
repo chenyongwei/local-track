@@ -152,7 +152,7 @@ export function CalendarPage({ entries, onUpdate, onCreate, onDelete }) {
       const draft = {
         id: "e" + Date.now(), day: d.day,
         start: p ? p.start : d.origStart, end: p ? p.end : d.origEnd,
-        description: "", project: (LT.projects[0] && LT.projects[0].id) || "dev", tags: [], source: "manual",
+        description: "", project: (LT.projects[0] && LT.projects[0].id) || null, tags: [], source: "manual",
       };
       setIsNew(true); setEditing(draft);
       return;

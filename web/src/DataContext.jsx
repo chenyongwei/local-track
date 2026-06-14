@@ -137,6 +137,7 @@ export function DataProvider({ children }) {
     setEntries(d.entries); setAccounts(d.accounts);
   }, []);
   const reset = useCallback(async () => { const d = await api.reset(); applyBootstrap(d); }, [applyBootstrap]);
+  const createSample = useCallback(async () => { const d = await api.sample(); applyBootstrap(d); }, [applyBootstrap]);
   const reload = useCallback(async () => { await boot(); }, [boot]);
 
   const value = {
@@ -147,7 +148,7 @@ export function DataProvider({ children }) {
     createTag, updateTag, deleteTag,
     createGoal, updateGoal, deleteGoal,
     updateIdentity, updateAccount, saveSettings,
-    reset, reload, reloadEntries,
+    reset, createSample, reload, reloadEntries,
   };
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

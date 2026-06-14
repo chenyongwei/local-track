@@ -82,7 +82,7 @@ export function App() {
   const onTimerStop = ({ desc, project, secs }) => {
     const now = 16 * 60 + 40;
     const dur = Math.max(15, Math.round(secs / 60));
-    const firstProj = (data.projects[0] && data.projects[0].id) || "dev";
+    const firstProj = (data.projects[0] && data.projects[0].id) || null;
     createEntry({ day: 2, start: now, end: now + dur, description: desc, project: project ? project.id : firstProj, tags: [], source: "manual" });
     setPage("records");
   };

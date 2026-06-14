@@ -55,12 +55,14 @@ export function summarize(diff) {
  * autoClassify 时按关键词归类项目与标签。
  */
 export function candidateToEntry(cand, { source, autoClassify, projects, tags }) {
-  let project = cand.project || null;
+  // 仅允许引用该账户实际存在的项目/标签，避免脏数据
+  const validP = (id) => id && projects.some((p) => p.id === id);
+  let project = validP(cand.project) ? cand.project : null;
   let tagIds = [];
   if (autoClassify) {
     const c = classify(cand.title, projects, tags);
-    if (!project) project = c.project || null;
-    tagIds = c.tags;
+    if (!project) project = validP(c.project) ? c.project : null;
+    tagIds = c.tags.filter((t) => tags.some((x) => x.id === t));
   }
   if (!project) project = (projects[0] && projects[0].id) || null;
   return {

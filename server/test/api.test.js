@@ -95,6 +95,17 @@ test("entries: create -> patch -> delete (scoped to user)", async () => {
   assert.equal(after.body.find((e) => e.id === id), undefined);
 });
 
+test("goals: create persists a new goal (regression: 13-col insert)", async () => {
+  const before = (await req("GET", "/api/goals")).body.length;
+  const created = await req("POST", "/api/goals", { name: "测试目标", period: "weekly", kind: "min", hours: 3, scope: { type: "project", id: "dev" }, enabled: true, trend: [0, 0, 0] });
+  assert.equal(created.status, 201);
+  assert.equal(created.body.name, "测试目标");
+  assert.equal(created.body.scope.id, "dev");
+  assert.equal((await req("GET", "/api/goals")).body.length, before + 1);
+  await req("DELETE", `/api/goals/${created.body.id}`);
+  assert.equal((await req("GET", "/api/goals")).body.length, before);
+});
+
 test("reclassify suggestions = 2, apply clears them", async () => {
   const sug = await req("GET", "/api/reclassify/suggestions");
   assert.equal(sug.body.length, 2);
@@ -121,26 +132,38 @@ test("GET /api/export returns CSV with UTF-8 BOM", async () => {
   assert.deepEqual([bytes[0], bytes[1], bytes[2]], [0xef, 0xbb, 0xbf]);
 });
 
-// ---------------- per-user isolation ----------------
-test("registering a new @test.com user yields an isolated seeded workspace", async () => {
-  const email = `alice-${Date.now()}@test.com`;
-  const reg = await fetch(base + "/api/auth/register", {
+// ---------------- new account starts blank ----------------
+const register = async (email) => {
+  const r = await fetch(base + "/api/auth/register", {
     method: "POST", headers: { "content-type": "application/json" },
     body: JSON.stringify({ email, password: "secret1", captchaToken: "x", captchaText: "TESTOK" }),
   });
-  assert.equal(reg.status, 201);
-  const aliceCookie = reg.headers.getSetCookie()[0].split(";")[0];
+  return { status: r.status, cookie: r.ok ? r.headers.getSetCookie()[0].split(";")[0] : null };
+};
 
-  // alice starts with her own seeded 34 entries
-  const aliceBoot = await req("GET", "/api/bootstrap", undefined, aliceCookie);
-  assert.equal(aliceBoot.body.entries.length, 34);
-  assert.equal(aliceBoot.body.user.email, email);
+test("new @test.com account is a blank starter workspace (no demo data)", async () => {
+  const { status, cookie: ck } = await register(`alice-${Date.now()}@test.com`);
+  assert.equal(status, 201);
+  const boot = (await req("GET", "/api/bootstrap", undefined, ck)).body;
+  assert.equal(boot.entries.length, 0);        // 无任何记录
+  assert.equal(boot.goals.length, 0);          // 无目标
+  assert.equal(boot.identities.length, 0);     // 无身份
+  assert.ok(boot.projects.length >= 4);        // 通用起步项目（脚手架）
+  assert.equal(boot.accounts.every((a) => !a.connected), true); // 无已连接日历
+});
 
-  // alice deletes one entry -> demo is unaffected
-  const anId = aliceBoot.body.entries[0].id;
-  await req("DELETE", `/api/entries/${anId}`, undefined, aliceCookie);
-  assert.equal((await req("GET", "/api/entries", undefined, aliceCookie)).body.length, 33);
-  assert.equal((await req("GET", "/api/entries")).body.length, 34); // demo untouched
+test("sample data is labeled 【样例】 and isolated per user", async () => {
+  const { cookie: ck } = await register(`bob-${Date.now()}@test.com`);
+  const res = await req("POST", "/api/data/sample", {}, ck);
+  assert.equal(res.status, 200);
+  assert.equal(res.body.entries.length, 10);
+  assert.ok(res.body.entries.every((e) => e.description.startsWith("【样例】")));
+  assert.ok(res.body.goals.length >= 1);
+  // 每条样例记录都引用账户内真实存在的项目（无脏数据）
+  const pids = new Set(res.body.projects.map((p) => p.id));
+  assert.ok(res.body.entries.every((e) => pids.has(e.project)));
+  // 隔离：demo 不受影响
+  assert.equal((await req("GET", "/api/entries")).body.length, 34);
 });
 
 test("logout invalidates the session", async () => {

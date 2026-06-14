@@ -180,4 +180,61 @@ export const week = {
   trendSeed: { total: [34, 39, 33], meet: [7, 9.5, 8], learn: [4, 3.5, 2.5] },
 };
 
-export default { projects, tags, entries, goals, identities, calendarAccounts, sampleFeed, settings, week };
+// ============================================================
+//  新账户的初始内容（通用空白工作区，非演示人设）
+//  以及“创建样例数据”按钮使用的明显带【样例】标记的模板。
+// ============================================================
+
+// 新账户默认的通用项目（仅作分类脚手架，无任何时间记录）
+export const starterProjects = [
+  { id: "work",     name: "工作", color: PJ[1], keywords: ["工作", "项目", "开发", "需求", "联调"], archived: 0, position: 0 },
+  { id: "meeting",  name: "会议", color: PJ[4], keywords: ["会", "会议", "同步", "评审", "周会"],   archived: 0, position: 1 },
+  { id: "study",    name: "学习", color: PJ[6], keywords: ["学习", "阅读", "课程", "分享"],         archived: 0, position: 2 },
+  { id: "personal", name: "个人", color: PJ[2], keywords: ["个人", "杂事", "复盘", "总结"],         archived: 0, position: 3 },
+  { id: "health",   name: "健康", color: PJ[7], keywords: ["运动", "健身", "锻炼", "午休"],         archived: 0, position: 4 },
+];
+
+export const starterTags = [
+  { id: "deep",   name: "深度工作", color: PJ[9],  keywords: ["开发", "设计", "深度"], position: 0 },
+  { id: "comm",   name: "沟通",     color: PJ[1],  keywords: ["沟通", "同步", "对齐"], position: 1 },
+  { id: "urgent", name: "紧急",     color: PJ[13], keywords: ["紧急", "故障", "线上"], position: 2 },
+  { id: "review", name: "复盘",     color: PJ[3],  keywords: ["复盘", "总结", "评审"], position: 3 },
+];
+
+// 新账户默认的日历来源（均未连接，无人设邮箱）
+export const starterAccounts = [
+  { id: "wecom",   name: "企业微信",          kind: "CalDAV",          color: "#07C160", glyph: "企", account: null, last: null, connected: 0, enabled: 0, position: 0 },
+  { id: "gmail",   name: "Gmail 日历",        kind: "Google Calendar", color: "#EA4335", glyph: "G",  account: null, last: null, connected: 0, enabled: 0, position: 1 },
+  { id: "outlook", name: "Outlook / Hotmail", kind: "Microsoft 365",   color: "#0F6CBD", glyph: "O",  account: null, last: null, connected: 0, enabled: 0, position: 2 },
+];
+
+// “创建样例数据”模板 —— 描述统一以【样例】开头，让用户一眼识别为样例
+export const sampleEntryTemplates = [
+  { day: 0, start: 540, end: 570,   description: "【样例】晨会同步",       project: "meeting",  tags: ["comm"] },
+  { day: 0, start: 600, end: 720,   description: "【样例】需求开发",       project: "work",     tags: ["deep"] },
+  { day: 0, start: 840, end: 900,   description: "【样例】午后阅读",       project: "study",    tags: [] },
+  { day: 1, start: 570, end: 690,   description: "【样例】功能联调",       project: "work",     tags: ["deep"] },
+  { day: 1, start: 900, end: 960,   description: "【样例】周会",           project: "meeting",  tags: ["comm"] },
+  { day: 2, start: 600, end: 690,   description: "【样例】方案设计",       project: "work",     tags: ["deep"] },
+  { day: 2, start: 1230, end: 1290, description: "【样例】健身",           project: "health",   tags: [] },
+  { day: 3, start: 810, end: 900,   description: "【样例】线上问题复盘",   project: "work",     tags: ["urgent", "review"] },
+  { day: 4, start: 570, end: 660,   description: "【样例】技术分享",       project: "study",    tags: [] },
+  { day: 4, start: 900, end: 960,   description: "【样例】周复盘",         project: "personal", tags: ["review"] },
+];
+
+export const sampleGoalTemplates = [
+  { name: "【样例】每周学习投入", period: "weekly", kind: "min", hours: 3, min: null, max: null, scope: { type: "project", id: "study" },   trend: [0, 0, 0] },
+  { name: "【样例】每周会议上限", period: "weekly", kind: "max", hours: 6, min: null, max: null, scope: { type: "project", id: "meeting" }, trend: [0, 0, 0] },
+];
+
+export const sampleIdentityTemplates = [
+  {
+    name: "【样例】学习者", active: 1, desc: "（样例身份）保持学习节奏，持续输入。",
+    responsibilities: [{ id: "rs_learn", name: "学习投入", ref: { type: "project", id: "study" }, expected: 15 }],
+  },
+];
+
+export default {
+  projects, tags, entries, goals, identities, calendarAccounts, sampleFeed, settings, week,
+  starterProjects, starterTags, starterAccounts, sampleEntryTemplates, sampleGoalTemplates, sampleIdentityTemplates,
+};

@@ -4,6 +4,7 @@ import { Icons } from "../icons.jsx";
 import { LT } from "../lt.js";
 import { EntryEditor } from "../components/EntryEditor.jsx";
 import { ProjectDot, Dialog, Button } from "../ds.jsx";
+import { useData } from "../DataContext.jsx";
 
 const SOURCE = { manual: "手动", wecom: "企业微信", gmail: "Gmail", outlook: "Outlook", import: "导入" };
 
@@ -85,6 +86,7 @@ function ReclassifyDialog({ entries, onApply, onClose }) {
 }
 
 export function RecordsPage({ entries, onUpdate, onCreate, onDelete }) {
+  const { createSample } = useData();
   const [editing, setEditing] = useState(null);
   const [isNew, setIsNew] = useState(false);
   const [reclass, setReclass] = useState(false);
@@ -106,7 +108,7 @@ export function RecordsPage({ entries, onUpdate, onCreate, onDelete }) {
 
   const openNew = () => {
     setIsNew(true);
-    setEditing({ id: "e" + Date.now(), day: 2, start: 1000, end: 1060, description: "", project: (LT.projects[0] && LT.projects[0].id) || "dev", tags: [], source: "manual" });
+    setEditing({ id: "e" + Date.now(), day: 2, start: 1000, end: 1060, description: "", project: (LT.projects[0] && LT.projects[0].id) || null, tags: [], source: "manual" });
   };
   const save = (data) => { if (isNew) onCreate(data); else onUpdate(data.id, data); setEditing(null); };
   const del = (id) => { onDelete(id); setEditing(null); };
@@ -144,7 +146,16 @@ export function RecordsPage({ entries, onUpdate, onCreate, onDelete }) {
           React.createElement(Icons.Plus, { width: 17, height: 17 }), "新增记录")
       ),
 
-      days.length === 0 && React.createElement("div", { className: "lt-empty" }, "没有匹配的记录"),
+      entries.length === 0
+        ? React.createElement("div", { className: "lt-emptybox" },
+            React.createElement("div", { className: "lt-emptybox__t" }, "还没有时间记录"),
+            React.createElement("div", { className: "lt-emptybox__d" }, "拖动日历空白处、用顶部计时器，或一键载入带【样例】标记的示例数据。"),
+            React.createElement("div", { className: "lt-emptybox__actions" },
+              React.createElement("button", { className: "lt-btn-primary", onClick: openNew },
+                React.createElement(Icons.Plus, { width: 16, height: 16 }), "新增记录"),
+              React.createElement("button", { className: "lt-btn-ghost", onClick: createSample },
+                React.createElement(Icons.Sparkle, { width: 15, height: 15 }), "创建样例数据")))
+        : (days.length === 0 && React.createElement("div", { className: "lt-empty" }, "没有匹配的记录")),
       days.map(({ d, list }) =>
         React.createElement("div", { key: d, className: "lt-daygroup" },
           React.createElement("div", { className: "lt-daygroup__head" },

@@ -184,6 +184,15 @@ const enabledNum = await page.locator(".lt-goalsum__item").nth(2).locator(".lt-g
 check("goal toggle persisted after reload", enabledNum.trim() === "5", `启用中=${enabledNum} (was 6)`);
 await page.locator(".lt-goal .tt-switch").first().click(); // 还原
 await page.waitForTimeout(300);
+// 新增目标 按钮：打开编辑器并创建一个目标
+const goalsBefore = await count(".lt-goal");
+await page.locator(".lt-btn-primary", { hasText: "新增目标" }).first().click();
+await page.waitForSelector(".lt-editor", { timeout: 4000 });
+await page.locator(".lt-editor input.lt-input").first().fill("E2E 深度工作目标");
+await page.locator(".lt-editor .tt-btn--primary", { hasText: "创建目标" }).click();
+await page.waitForTimeout(500);
+check("新增目标 creates a goal", (await count(".lt-goal")) === goalsBefore + 1, `${goalsBefore} -> ${await count(".lt-goal")}`);
+await shot("goals-add");
 
 // ============ IDENTITY ============
 await nav("身份职责");
@@ -307,7 +316,7 @@ check("ICS import added entry", (await count(".lt-row:has-text('E2E 导入的读
 
 // reset demo data
 await nav("设置");
-await page.locator(".lt-btn-ghost", { hasText: "重置演示数据" }).click();
+await page.locator(".lt-btn-ghost", { hasText: "重置数据" }).click();
 await page.waitForTimeout(900);
 await nav("时间记录");
 check("reset demo restores 34 entries", (await count(".lt-row")) === 34, `${await count(".lt-row")} rows`);
@@ -359,9 +368,16 @@ await shot("auth-register");
 await page.locator(".lt-auth__submit").click();
 await page.waitForSelector(".lt-brand__name", { timeout: 8000 });
 check("register new @test.com enters own workspace", (await page.locator(".lt-user__role").innerText()).includes(newEmail));
+// new account starts blank (no demo data) -> empty state with CTA
 await nav("时间记录");
-check("new account has its own freshly seeded data", (await count(".lt-row")) === 34, `${await count(".lt-row")} rows`);
-await shot("new-account-records");
+check("new account starts empty (no demo data)", (await count(".lt-row")) === 0 && (await count(".lt-emptybox")) === 1, `${await count(".lt-row")} rows`);
+await shot("new-account-empty");
+// create sample data -> clearly-labeled 【样例】 entries appear
+await page.locator(".lt-emptybox .lt-btn-ghost", { hasText: "创建样例数据" }).click();
+await page.waitForTimeout(800);
+const sampleRows = await count(".lt-row");
+check("create sample data adds labeled 【样例】 entries", sampleRows === 10 && (await count(".lt-row:has-text('【样例】')")) >= 5, `${sampleRows} rows`);
+await shot("new-account-sample");
 
 await browser.close();
 

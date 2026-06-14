@@ -67,6 +67,7 @@ export const api = {
 
   // data
   reset: () => req("POST", "/data/reset", {}),
+  sample: () => req("POST", "/data/sample", {}),
   restore: (backup) => req("POST", "/data/restore", backup),
   exportUrl: (fields) => `${BASE}/export${fields ? `?fields=${fields.join(",")}` : ""}`,
   backupUrl: () => `${BASE}/data/backup`,

@@ -86,7 +86,7 @@ function buildInsights(entries) {
 }
 
 export function IdentityPage({ entries }) {
-  const { identities, updateIdentity } = useData();
+  const { identities, updateIdentity, createSample } = useData();
   const insights = buildInsights(entries);
 
   return (
@@ -104,12 +104,19 @@ export function IdentityPage({ entries }) {
                 React.createElement("div", { className: "lt-insight__t" }, ins.t),
                 React.createElement("div", { className: "lt-insight__d" }, ins.d)))))
       ),
-      React.createElement("div", { className: "lt-idgrid" },
-        identities.map((idn) =>
-          React.createElement(IdentityCard, {
-            key: idn.id, idn, entries,
-            active: idn.active, onToggle: (e) => updateIdentity(idn.id, { active: e.target.checked }),
-          })))
+      identities.length === 0
+        ? React.createElement("div", { className: "lt-emptybox" },
+            React.createElement("div", { className: "lt-emptybox__t" }, "还没有身份职责"),
+            React.createElement("div", { className: "lt-emptybox__d" }, "用身份与职责衡量“期望投入 vs 实际投入”的匹配度。"),
+            React.createElement("div", { className: "lt-emptybox__actions" },
+              React.createElement("button", { className: "lt-btn-ghost", onClick: createSample },
+                React.createElement(Icons.Sparkle, { width: 15, height: 15 }), "创建样例数据")))
+        : React.createElement("div", { className: "lt-idgrid" },
+            identities.map((idn) =>
+              React.createElement(IdentityCard, {
+                key: idn.id, idn, entries,
+                active: idn.active, onToggle: (e) => updateIdentity(idn.id, { active: e.target.checked }),
+              })))
     )
   );
 }

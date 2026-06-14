@@ -89,7 +89,7 @@ const Sel = ({ value, onChange, options }) =>
     options.map((o) => React.createElement("option", { key: o.v, value: o.v }, o.l)));
 
 export function SettingsPage({ reset }) {
-  const { settings, saveSettings, accounts, updateAccount, reloadEntries } = useData();
+  const { settings, saveSettings, accounts, updateAccount, reloadEntries, createSample } = useData();
   const ai = settings.ai || { enabled: true, model: "local", keepReports: true };
   const sync = settings.sync || { rangeDays: 14, conflictStrategy: "keep", autoClassify: true, dryRun: true };
 
@@ -210,8 +210,11 @@ export function SettingsPage({ reset }) {
             React.createElement("a", { className: "lt-btn-ghost", href: api.backupUrl(), target: "_blank", rel: "noreferrer" }, "立即备份"),
             React.createElement("input", { ref: restoreRef, type: "file", accept: ".json,application/json", style: { display: "none" }, onChange: onRestore }),
             React.createElement("button", { className: "lt-btn-ghost", onClick: () => restoreRef.current && restoreRef.current.click() }, "从备份恢复"))),
-        React.createElement(Row, { label: "演示数据", hint: "重置为初始的一周示例" },
-          React.createElement("button", { className: "lt-btn-ghost", onClick: reset }, "重置演示数据"))
+        React.createElement(Row, { label: "样例数据", hint: "批量载入带【样例】标记的示例记录、目标与身份" },
+          React.createElement("button", { className: "lt-btn-ghost", onClick: () => createSample() },
+            React.createElement(Icons.Sparkle, { width: 14, height: 14 }), "创建样例数据")),
+        React.createElement(Row, { label: "重置数据", hint: "清空并恢复为初始状态（演示账户恢复示例周）" },
+          React.createElement("button", { className: "lt-btn-ghost", onClick: reset }, "重置数据"))
       ),
       dlg && React.createElement(SyncPreviewDialog, { title: dlg.title, dry: dlg.dry, result: dlg.result, accounts, onApply: applyDlg, onClose: () => setDlg(null) })
     )

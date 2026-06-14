@@ -1,9 +1,10 @@
 /* LocalTrack — 目标页（最低/最高/区间 + 启用停用 + 完成趋势 + 多维 scope） */
-import React from "react";
+import React, { useState } from "react";
 import { Icons } from "../icons.jsx";
 import { LT } from "../lt.js";
 import { ProjectDot, Switch } from "../ds.jsx";
 import { useData } from "../DataContext.jsx";
+import { GoalEditor } from "../components/GoalEditor.jsx";
 
 const STATUS = {
   met:    { label: "达成",   cls: "met",    icon: Icons.Check },
@@ -99,7 +100,8 @@ function GoalCard({ g, entries, enabled, onToggle }) {
 }
 
 export function GoalsPage({ entries }) {
-  const { goals, updateGoal } = useData();
+  const { goals, updateGoal, createGoal, createSample } = useData();
+  const [adding, setAdding] = useState(false);
   const active = goals.filter((g) => g.enabled);
   const evals = active.map((g) => ({ g, ...LT.goalProgress(g, entries) }));
   const met = evals.filter((e) => e.status === "met").length;
@@ -120,14 +122,27 @@ export function GoalsPage({ entries }) {
           React.createElement("span", { className: "lt-goalsum__n" }, active.length),
           React.createElement("span", { className: "lt-goalsum__l" }, "启用中")),
         React.createElement("div", { style: { flex: 1 } }),
-        React.createElement("button", { className: "lt-btn-primary" },
+        React.createElement("button", { className: "lt-btn-primary", onClick: () => setAdding(true) },
           React.createElement(Icons.Plus, { width: 17, height: 17 }), "新增目标")
       ),
-      React.createElement("div", { className: "lt-goalgrid" },
-        goals.map((g) => React.createElement(GoalCard, {
-          key: g.id, g, entries, enabled: g.enabled,
-          onToggle: (e) => updateGoal(g.id, { enabled: e.target.checked }),
-        })))
+      goals.length === 0
+        ? React.createElement("div", { className: "lt-emptybox" },
+            React.createElement("div", { className: "lt-emptybox__t" }, "还没有目标"),
+            React.createElement("div", { className: "lt-emptybox__d" }, "为时间投入设定每周 / 每月的最低、最高或区间约束。"),
+            React.createElement("div", { className: "lt-emptybox__actions" },
+              React.createElement("button", { className: "lt-btn-primary", onClick: () => setAdding(true) },
+                React.createElement(Icons.Plus, { width: 16, height: 16 }), "新增目标"),
+              React.createElement("button", { className: "lt-btn-ghost", onClick: createSample },
+                React.createElement(Icons.Sparkle, { width: 15, height: 15 }), "创建样例数据")))
+        : React.createElement("div", { className: "lt-goalgrid" },
+            goals.map((g) => React.createElement(GoalCard, {
+              key: g.id, g, entries, enabled: g.enabled,
+              onToggle: (e) => updateGoal(g.id, { enabled: e.target.checked }),
+            }))),
+      adding && React.createElement(GoalEditor, {
+        onClose: () => setAdding(false),
+        onSave: async (g) => { await createGoal(g); setAdding(false); },
+      })
     )
   );
 }
